@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",
+    "test:crash": "tsx scripts/crash.ts",
     "test:load": "tsx scripts/load.ts"
   },
   "devDependencies": {

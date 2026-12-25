@@ -11,5 +11,15 @@ the latency excludes any real network. The live link still has to be measured.
 | 50 clients, 45 s, SIGTERM and restart halfway | 19 | 1200 (828) | 42 + all by restart | 0 | 0 | 1.5 / 4.5 / 5.5 ms | 2514 ms | pass |
 | 50 clients, 45 s, SIGKILL and restart halfway | 16 | 810 (723) | 44 + all by crash | 0 | 0 | 1.5 / 3.5 / 4.5 ms | 7480 ms | fails the 3 s ball-gap check |
 
-The crash run loses nothing, but the dead process still holds the simulator lease until it expires
-(`LEASE_TTL_MS`, 6 s), so the next ball is late. A graceful stop releases the lease at once.
+That crash run used the old lease (6 s, renewed by each ball). The lease now lasts 1.8 s and is renewed
+every 0.5 s on its own timer:
+
+| Run after the lease change | Result |
+|---|---|
+| 50 clients, 45 s, one instance, SIGKILL and restart halfway | pass: 0 missed, 0 duplicate, longest gap between balls 2506 ms |
+| `npm run test:crash`: lease takeover by a standby, 8 kills | 1538 / 1661 / 1908 ms (min / median / max) |
+| `npm run test:crash`: process start to first healthy answer, 8 starts | 406 / 455 / 459 ms |
+| `npm run test:crash`: longest gap between balls | 4032 ms, no ball lost or repeated |
+
+The worst case is a kill just before a ball is due: up to 2.5 s already waited, plus the takeover. So a
+hard crash can still exceed 3 s between balls, by about a second or two.

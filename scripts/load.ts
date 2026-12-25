@@ -132,7 +132,8 @@ const unstable = clients.filter((_, i) => i % 2 === 0).map(async (client) => {
 });
 while (Date.now() < endAt) {
   await sleep(Math.min(10_000, Math.max(0, endAt - Date.now())));
-  await syncClock(2);
+  // The server may be restarting on purpose. A missed clock sample does not matter.
+  await syncClock(2).catch(() => {});
   const slowest = Math.min(...clients.map((c) => c.lastSeq));
   console.log(`  ${Math.max(0, Math.round((endAt - Date.now()) / 1000))}s left, slowest client at ball ${slowest}`);
 }
