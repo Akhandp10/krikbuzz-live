@@ -83,7 +83,8 @@ Return:
 - "highlights": the keys of the three most interesting highlights.
 
 A program fills in the phrases and discards your text if it contains any number, in digits or in words, any name,
-or any claim that is not in the facts. Use {batting_team} and {total}. Do not describe what a fact does not say.`;
+or any claim that is not in the facts. Use {batting_team} and {total}. {result} is a complete sentence:
+always write it alone, as "{result}." at the end. {total} is a score with its overs, so write "reached {total}". Do not describe what a fact does not say.`;
 
 /** Claims a summary could make up without using a number or a name. */
 const INVENTED =
@@ -100,6 +101,8 @@ export function fillDraft(
 
   const used = [...draft.summary.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]!);
   if (!used.includes('total') || !used.every((k) => Object.hasOwn(facts, k))) return null;
+  // "Konark Comets won by 8 wickets" inside another sentence would be broken grammar.
+  if (/(?<!^|[.!?] )\{result\}|\{result\}(?![.!])/.test(draft.summary)) return null;
   // What the model wrote itself must hold no number and no name at all.
   const own = draft.summary.replace(/\{[a-z_]+\}/g, 'team');
   if (!isPlainLine(own) || wordCount(own) > 60 || INVENTED.test(own)) return null;

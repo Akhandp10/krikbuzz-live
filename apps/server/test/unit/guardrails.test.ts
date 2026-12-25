@@ -42,7 +42,7 @@ const caught: Ball = { ...base, wicket: { type: 'caught', playerOut: 'Kiaan Sola
 describe('commentary must be true to its ball', () => {
   test.each<[string, Ball]>([
     ['Solanki defends it back to Marwah.', base],
-    ['Kiaan Solanki drives Marwah through the covers for four!', four],
+    ['Kiaan Solanki leans in and crunches Marwah away for four, what a sound off the bat!', four],
     ['Solanki launches Marwah over the rope for a massive six!', six],
     ['Marwah strays down leg and that is a wide.', wide],
     ['Solanki is caught by Thevar, and Marwah has his wicket!', caught],
@@ -61,6 +61,9 @@ describe('commentary must be true to its ball', () => {
     ['an invented total in words', 'Solanki hits four to reach thirty-one.', four],
     ['an invented speed', 'Marwah at 145 kph, and Solanki blocks.', base],
     ['an invented milestone', 'Solanki hits four to bring up his century!', four],
+    ['an invented direction', 'Solanki drives Marwah through the covers for four!', four],
+    ['a claim about earlier balls', 'Solanki crunches another four off Marwah!', four],
+    ['a claim about the innings', 'Solanki hits four to get off the mark.', four],
     ['an invented drop', 'Solanki is dropped, no run.', base],
     ['an invented player', 'Kohli drives Marwah for four.', four],
     ['a player of the match who is not in this ball', 'Uniyal drives Marwah for four.', four],
@@ -102,6 +105,7 @@ describe('innings summary', () => {
     ['a real player it was not asked to name', '{batting_team} reached {total}. Marwah was superb.', highlights],
     ['an unknown fact', '{batting_team} reached {total} and {strike_rate}.', highlights],
     ['a property of every object', '{batting_team} reached {total} {constructor}.', highlights],
+    ['the result squeezed into a sentence', '{batting_team} reached {total}, leading to the {result}.', highlights],
     ['no total', 'A good innings from {batting_team}.', highlights],
     ['an invented event', '{batting_team} reached {total} despite a dropped catch.', highlights],
     ['two highlights', good, highlights.slice(0, 2)],

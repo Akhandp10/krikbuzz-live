@@ -30,7 +30,7 @@ score: current score, wickets, overs. run_rate: current run rate. target: target
 top_scorer: batter with most runs. batter_stats: runs, balls, fours, sixes of one player. bowler_figures: one player's bowling.
 best_bowler: bowler with most wickets. boundaries: number of fours and sixes, of a team, or of one player if named.
 extras: wides, no-balls, byes. partnership: current partnership. fall_of_wickets: when wickets fell, who is out.
-runs_in_over: runs in one over (needs "over"). last_balls: the most recent balls ("count", 6 if not said).
+runs_in_over: what happened in one over ("over" is its number, or null for the latest over). last_balls: the most recent balls ("count", 6 if not said).
 best_over: over with most runs. result: who won. unsupported: everything else.
 
 Use unsupported for weather, predictions, who will win, opinions, careers, records, averages, other matches, rules of cricket,
@@ -84,6 +84,7 @@ export function planWithKeywords(
   if (last) return plan('last_balls', { count: last[1] ? Number(last[1]) : /balls|deliveries/.test(last[0]) ? 6 : 1 });
   if (has(q, /\b(most|best|biggest|highest|expensive|costliest|mehnga|mahanga|sabse) .*\bover\b/, /\bover .*\b(most runs|sabse zyada)/)) return plan('best_over', args);
   if (!Number.isNaN(over)) return plan('runs_in_over', { ...args, over });
+  if (has(q, /\b(last|latest|this|current|previous|pichh?l[ei]|aakhri|is) over\b/)) return plan('runs_in_over', args);
 
   const player = find.player(question);
   const team = find.team(question);

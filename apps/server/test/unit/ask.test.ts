@@ -57,6 +57,7 @@ describe('the keyword matcher', () => {
     ['Fall of wickets', plan('fall_of_wickets')],
     ['Runs in over 5?', plan('runs_in_over', { over: 5 })],
     ['What happened in the 12th over?', plan('runs_in_over', { over: 12 })],
+    ['last over me kya hua', plan('runs_in_over')],
     ['last 4 balls', plan('last_balls', { count: 4 })],
     ['What happened on the last ball?', plan('last_balls', { count: 1 })],
     ['Which over had the most runs?', plan('best_over')],
@@ -104,7 +105,8 @@ describe('answers come from the data', () => {
     const runs = bowled.reduce((n, b) => n + b.totalRuns, 0);
     expect((await ask(plan('runs_in_over', { over: 3 }))).facts).toMatchObject({ runs, bowler: bowled[0]!.bowler });
     expect((await ask(plan('runs_in_over', { over: 9 }))).answer).toContain('so far');
-    for (const over of [null, 0, 21, 15]) expect((await ask(plan('runs_in_over', { over }))).facts).toBeNull();
+    for (const over of [0, 21, 15]) expect((await ask(plan('runs_in_over', { over }))).facts).toBeNull();
+    expect((await ask(plan('runs_in_over'))).facts).toMatchObject({ over: 9 }); // "the last over"
     const totals = Array.from({ length: 9 }, (_, i) =>
       mid.balls.filter((b) => b.innings === 2 && b.over === i + 1).reduce((n, b) => n + b.totalRuns, 0),
     );

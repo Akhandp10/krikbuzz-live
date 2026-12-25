@@ -95,7 +95,10 @@ const CLAIMS: [RegExp, (b: Ball) => boolean][] = [
 ];
 /** Claims about anything beyond this one ball. We did not supply them, so they are invented. */
 const UNKNOWABLE =
-  /\b(fift(y|ies)|centur\w+|ton|hat[ -]?trick|maiden|duck|record|career|histor\w+|milestone|debut|consecutive|back[ -]to[ -]back|in a row|partnership|stand of|moves? (on )?to|reach\w*( his)? \d+|now on|target|chase|win|wins|won|lose|lost|series|tournament|drop(s|ped)?|review\w*|umpire|injur\w*|kph|mph|km|metres?|meters?|yards?|today|last (ball|over|match)|again)\b/;
+  /\b(fift(y|ies)|centur\w+|ton|hat[ -]?trick|maiden|duck|record|career|histor\w+|milestone|debut|consecutive|back[ -]to[ -]back|in a row|partnership|stand of|moves? (on )?to|reach\w*( his)? \d+|now on|target|chase|win|wins|won|lose|lost|series|tournament|drop(s|ped)?|review\w*|umpire|injur\w*|kph|mph|km|metres?|meters?|yards?|today|last (ball|over|match)|again|another|off the mark|open(s|ed)? (his|the) (account|scoring)|yet|still|continues?|keeps (going|coming))\b/;
+/** Where the ball went is not in our data either. */
+const FIELD_POSITION =
+  /\b(covers?|extra[ -]cover|point|square|mid[ -]?(wicket|on|off)|long[ -](on|off|leg)|fine leg|leg side|off side|third( man)?|slips?|gully|deep|infield|outfield|straight down|down the ground)\b/;
 /** What a line about this kind of ball has to mention, or it hides the only thing that matters. */
 const MUST_MENTION: [(b: Ball) => boolean, RegExp][] = [
   [(b) => b.wicket !== null, /\b(wicket|out|gone|dismiss\w*|bowled|caught|lbw|leg before|stumped|departs?|removes?|catch|catches)\b/],
@@ -116,7 +119,7 @@ export function isTrueToBall(line: string, b: Ball): boolean {
   if (!numbersIn(line).every((n) => [b.runsBat, b.extrasRuns, b.totalRuns].includes(n))) return false;
 
   const lower = line.toLowerCase();
-  if (UNKNOWABLE.test(lower)) return false;
+  if (UNKNOWABLE.test(lower) || FIELD_POSITION.test(lower)) return false;
   if (CLAIMS.some(([words, holds]) => words.test(lower) && !holds(b))) return false;
   if (MUST_MENTION.some(([applies, words]) => applies(b) && !words.test(lower))) return false;
 

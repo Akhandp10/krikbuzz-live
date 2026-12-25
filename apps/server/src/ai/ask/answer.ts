@@ -143,8 +143,9 @@ export async function answerPlan(plan: Plan, state: MatchState | null, balls: Ba
       };
     }
     case 'runs_in_over': {
-      const { over } = plan;
-      if (over === null || over < 1 || over > state.oversPerInnings) return refuse(`Please name an over from 1 to ${state.oversPerInnings}.`);
+      // "What happened in the last over?" names no number: take the newest one.
+      const over = plan.over ?? Math.max(1, Math.ceil(inn.legalBalls / 6));
+      if (over < 1 || over > state.oversPerInnings) return refuse(`Please name an over from 1 to ${state.oversPerInnings}.`);
       const bowled = await balls.over(inn.number, over);
       if (bowled.length === 0) return refuse(`Over ${over} of ${team}’s innings has not been bowled.`);
       const runs = sum(bowled.map((b) => b.totalRuns));

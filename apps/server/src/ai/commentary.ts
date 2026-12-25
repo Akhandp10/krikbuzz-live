@@ -12,10 +12,16 @@ import { commentaryFacts, isTrueToBall } from './commentary-text.js';
 const Lines = z.object({ lines: z.array(z.object({ id: z.number().int(), text: z.string() })) });
 
 const SYSTEM = `You write live text commentary for a cricket match. The input is a JSON array with the facts of single balls.
-For every ball write ONE lively line in English of at most 20 words, and return it with the same id.
+For every ball write ONE line in English of 8 to 20 words, and return it with the same id.
+Sound like an excited radio commentator: strong verbs, rhythm, feeling. Vary the opening and the verbs from ball to ball.
+Good: "Kiaan Solanki leans in and crunches it away for four, what a sound off the bat!"
+Dull, avoid: "Kiaan Solanki hits a four against Jaspreet Marwah."
 
 Rules, checked by a program that discards lines that break them:
-- Use only the facts given for that ball. Do not add scores, totals, records, speeds, distances, field positions with numbers, or events.
+- Use only the facts given for that ball. Do not add scores, totals, records, speeds, distances or events.
+- You do not know where the ball went: never name a field position or direction (covers, point, square, deep, leg side).
+- You do not know what happened before this ball: nothing like "another", "off the mark" or "still".
+- Never use the words today, again, boundary (say four or six), gone, or strikes. Say "run out" for a run-out and "caught" for a catch.
 - Name only the players given for that ball, spelled exactly as given. Begin the line with one of these names.
 - For a wicket, a four, a six, a wide, a no-ball or byes, say so with that word.
 - No other numbers, in digits or in words. No emoji, no quotes, no markup.`;
