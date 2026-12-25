@@ -9,6 +9,15 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx}'],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
+      // An effect's return value is its cleanup. A one-liner can return something else by accident.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.name=/^use(Layout)?Effect$/] > ArrowFunctionExpression[expression=true][body.type=/^(ChainExpression)$/]",
+          message: 'Use braces: the value of this expression would become the cleanup function.',
+        },
+      ],
       // A forgotten await in the ball path would silently break ordering.
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],

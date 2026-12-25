@@ -1,0 +1,94 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, test } from './helpers.js';
+
+const TABS = ['Live', 'Scorecard', 'Predict', 'Chat', 'Ask'];
+const openTab = (page: Page, name: string) => page.getByRole('group', { name: 'Show' }).getByRole('button', { name }).click();
+
+async function audit(page: Page, where: string) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const found = violations.map((v) => `${where}: ${v.id} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')})`);
+  expect(found).toEqual([]);
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`no WCAG A or AA problems that axe can find, ${colorScheme}, every tab and the login dialog`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.goto('/match/falcons-comets');
+    await expect(page.getByTestId('live-status')).toHaveText('Finished');
+    for (const tab of TABS) {
+      await openTab(page, tab);
+      await page.waitForTimeout(300);
+      await audit(page, tab);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${tab} overflows`).toBeLessThanOrEqual(0);
+    }
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await audit(page, 'login');
+  });
+}
+
+test('every control is at least 44 px high', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('live-status')).toHaveText('Live');
+  for (const tab of TABS) {
+    await openTab(page, tab);
+    await page.waitForTimeout(300);
+    const small = await page.locator('button:visible, input:visible, nav a:visible').evaluateAll((els) =>
+      els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => el.textContent || el.getAttribute('aria-label')),
+    );
+    expect(small, tab).toEqual([]);
+  }
+});
+
+test('keyboard only: reach a tab, predict, and return to the button after Escape', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('live-status')).toHaveText('Live');
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
+  const tabUntil = async (matches: RegExp) => {
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      if (matches.test(await focused())) return;
+    }
+    throw new Error(`Tab never reached ${matches}`);
+  };
+  await tabUntil(/^Predict$/);
+  await page.keyboard.press('Enter');
+  await tabUntil(/^0–5 runs in over/);
+  // The focus ring must be visible, not only present.
+  expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await focused()).toMatch(/runs in over/);
+});
+
+test('the theme switch works and is remembered', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  expect(await background()).not.toBe(light);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+  expect(await background()).not.toBe(light);
+});
+
+test('on a short landscape screen the scoreboard scrolls away and leaves room for the feed', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('/match/falcons-comets');
+  await expect(page.locator('[data-seq]').first()).toBeVisible();
+  await page.mouse.wheel(0, 900);
+  await expect(page.getByRole('region', { name: 'Scoreboard' })).not.toBeInViewport();
+});
+
+test('earlier balls can be loaded', async ({ page }) => {
+  await page.goto('/match/falcons-comets');
+  const rows = page.locator('[data-seq]');
+  await expect(rows).toHaveCount(60);
+  await page.getByRole('button', { name: 'Show earlier balls' }).click();
+  await expect.poll(() => rows.count()).toBeGreaterThan(150);
+  const seqs = await rows.evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-seq'))));
+  expect(seqs).toEqual(seqs.map((_, i) => seqs[0]! - i));
+});

@@ -97,3 +97,7 @@ export interface AskAnswer {
 }
 export const postQuestion = (id: string, question: string, token?: string) =>
   request<AskAnswer>(`${matchPath(id)}/ask`, { token, body: { question } });
+
+export type SimulateAction = 'start' | 'pause' | 'resume';
+export const postSimulate = (id: string, token: string, action: SimulateAction) =>
+  request<{ status: 'running' | 'paused' }>(`${matchPath(id)}/simulate`, { token, body: { action } });

@@ -7,6 +7,11 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
+  projects: [
+    { name: 'fans', testIgnore: 'admin.spec.ts' },
+    // Starts the match that other tests expect to be "not started", so it goes last.
+    { name: 'admin', testMatch: 'admin.spec.ts', dependencies: ['fans'] },
+  ],
   use: {
     ...devices['Desktop Chrome'],
     baseURL: process.env.E2E_URL ?? 'http://localhost:3000',

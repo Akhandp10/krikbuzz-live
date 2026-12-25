@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers.js';
 
 test('questions are answered from the match without a login, and others are declined', async ({ page }) => {
   await page.goto('/match/falcons-comets');

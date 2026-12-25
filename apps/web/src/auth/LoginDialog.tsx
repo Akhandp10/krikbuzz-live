@@ -20,7 +20,9 @@ export function LoginDialog(props: { onClose: () => void; onDone: (session: Auth
   const [busy, setBusy] = useState(false);
 
   // showModal() gives us the focus trap, Escape and returning focus afterwards.
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

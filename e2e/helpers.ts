@@ -1,4 +1,21 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
+
+/** Like Playwright's test, but any uncaught error in the page fails it. */
+export const test = base.extend<{ noPageErrors: void }>({
+  noPageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      // React reports errors it catches in the error boundary to the console only.
+      page.on('console', (m) => m.type() === 'error' && /TypeError|ReferenceError|Minified React/.test(m.text()) && errors.push(m.text()));
+      await use();
+      expect(errors).toEqual([]);
+      await expect(page.getByText('This page stopped working')).toHaveCount(0);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
 
 /** Fills the login dialog that is open. */
 export async function signUp(page: Page, name: string) {

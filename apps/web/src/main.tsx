@@ -10,6 +10,9 @@ import { HttpError } from './api.js';
 import { App } from './App.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { applyTheme } from './theme.js';
+
+applyTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

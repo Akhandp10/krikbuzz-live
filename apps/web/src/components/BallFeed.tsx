@@ -1,7 +1,7 @@
 import type { Ball } from '@krikbuzz/shared';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ballKind, groupByOver, outcome, type OverGroup } from '../describe.js';
-import type { LiveSnapshot } from '../live/feed.js';
+import type { Live } from '../live/useLiveFeed.js';
 import { BallBadge } from './BallBadge.js';
 import { Notice } from './Notice.js';
 import { SummaryCard } from './SummaryCard.js';
@@ -56,7 +56,33 @@ function Over({ group }: { group: OverGroup }) {
   );
 }
 
-export function BallFeed({ live, retry }: { live: LiveSnapshot; retry: () => void }) {
+/** Enough to scroll for a long time; more would make a phone slow. */
+const MAX_SHOWN = 1000;
+
+function EarlierBalls({ live }: { live: Live }) {
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const oldest = live.balls[0]?.seq ?? 1;
+  if (oldest === 1 || live.balls.length >= MAX_SHOWN) return null;
+  const load = async () => {
+    setState('loading');
+    setState(await live.feed.loadEarlier().then(() => 'idle' as const, () => 'failed' as const));
+  };
+  return (
+    <div className="px-4 py-4 text-center">
+      {state === 'failed' && <p role="alert">Earlier balls did not load.</p>}
+      <button
+        type="button"
+        disabled={state === 'loading'}
+        onClick={() => void load()}
+        className="min-h-11 cursor-pointer rounded-md border border-muted px-5 font-semibold disabled:opacity-60"
+      >
+        {state === 'loading' ? 'Loading…' : state === 'failed' ? 'Try again' : 'Show earlier balls'}
+      </button>
+    </div>
+  );
+}
+
+export function BallFeed({ live }: { live: Live }) {
   const top = useRef<HTMLDivElement>(null);
   /** The newest ball when the reader scrolled away, or null while following the top. */
   const [heldAt, setHeldAt] = useState<number | null>(null);
@@ -103,6 +129,7 @@ export function BallFeed({ live, retry }: { live: LiveSnapshot; retry: () => voi
         </button>
       )}
       {shown.length > 0 ? (
+        <>
         <ol data-testid="feed">
           {groupByOver(shown).map((group) => {
             const summary = group.balls[0]!.score.inningsEnded && live.summaries.get(`${group.runNo}.${group.innings}`);
@@ -114,8 +141,10 @@ export function BallFeed({ live, retry }: { live: LiveSnapshot; retry: () => voi
             );
           })}
         </ol>
+        <EarlierBalls live={live} />
+        </>
       ) : live.status === 'reconnecting' ? (
-        <Notice title="No connection" action="Try again" onAction={retry}>
+        <Notice title="No connection" action="Try again" onAction={() => live.feed.wake()}>
           The feed will continue as soon as you are back online.
         </Notice>
       ) : live.status === 'live' ? (

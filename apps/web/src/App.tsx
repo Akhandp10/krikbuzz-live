@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getMatchDetails } from './api.js';
 import { useAuth } from './auth/context.js';
+import { AdminPanel } from './components/AdminPanel.js';
 import { Announcer } from './components/Announcer.js';
 import { AskPanel } from './components/AskPanel.js';
 import { BallFeed } from './components/BallFeed.js';
@@ -11,6 +12,7 @@ import { Notice } from './components/Notice.js';
 import { PredictPanel } from './components/PredictPanel.js';
 import { Scoreboard } from './components/Scoreboard.js';
 import { ScorecardPanel } from './components/ScorecardPanel.js';
+import { ThemeButton } from './components/ThemeButton.js';
 import { useLiveFeed } from './live/useLiveFeed.js';
 import { followLink, useMatchId } from './route.js';
 
@@ -53,6 +55,13 @@ function MatchView({ matchId }: { matchId: string }) {
     void client.invalidateQueries({ queryKey: ['match', matchId] });
   }, [client, matchId, result, started]);
 
+  // The score in the tab title, for people watching while they work.
+  const { score } = live;
+  useEffect(() => {
+    if (score) document.title = `${score.battingTeam} ${score.runs}/${score.wickets} (${score.overs}) · Krikbuzz Live`;
+    return () => void (document.title = 'Krikbuzz Live');
+  }, [score]);
+
   if (live.failure === 'not-found') {
     return (
       <Notice title="This match does not exist">
@@ -73,11 +82,12 @@ function MatchView({ matchId }: { matchId: string }) {
   return (
     <>
       <Announcer live={live} />
+      <AdminPanel matchId={matchId} match={details.data?.match} />
       <Scoreboard live={live} match={details.data?.match.status} />
       <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
         {wide && (
           <div className="rounded-xl bg-card">
-            <BallFeed live={live} retry={() => live.feed.wake()} />
+            <BallFeed live={live} />
           </div>
         )}
         <div className="bg-card lg:rounded-xl">
@@ -94,7 +104,7 @@ function MatchView({ matchId }: { matchId: string }) {
               </button>
             ))}
           </div>
-          {tab === 'live' && <BallFeed live={live} retry={() => live.feed.wake()} />}
+          {tab === 'live' && <BallFeed live={live} />}
           {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
           {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
           {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
@@ -114,6 +124,8 @@ export function App() {
         <a href="/" onClick={followLink} className="font-score text-3xl leading-none font-bold">
           Krikbuzz Live
         </a>
+        <div className="flex min-w-0 items-center gap-1">
+        <ThemeButton />
         {session ? (
           <p className="flex min-w-0 items-center gap-2 text-sm">
             <span className="truncate text-muted">{session.user.name}</span>
@@ -126,6 +138,7 @@ export function App() {
             Log in
           </button>
         )}
+        </div>
       </header>
       <MatchNav current={matchId} />
       <main>

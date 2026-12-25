@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { signUp } from './helpers.js';
+import { expect, signUp, test } from './helpers.js';
 
 test('a message survives the login, reaches another fan live, and markup stays text', async ({ page, browser }) => {
   const other = await (await browser.newContext()).newPage();

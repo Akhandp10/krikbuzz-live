@@ -225,6 +225,20 @@ test('later commentary replaces the line of its ball only', async () => {
   expect(t.feed.getSnapshot().balls.map((b) => b.commentary)).toEqual([null, null, null, 'Better.', null]);
 });
 
+test('earlier balls are put in front, survive new balls, and do not move the live position', async () => {
+  const t = setup(1000);
+  t.feed.start();
+  await tick();
+  t.sockets[0]!.onopen!();
+  t.sockets[0]!.balls(...Array.from({ length: 60 }, (_, i) => 941 + i));
+  for (let i = 0; i < 4; i++) await t.feed.loadEarlier();
+  t.sockets[0]!.balls(1001);
+  const seqs = t.seqs();
+  expect(seqs[0]).toBe(461);
+  expect(seqs).toEqual(seqs.map((_, i) => 461 + i));
+  expect(t.feed.getSnapshot().lastSeq).toBe(1001);
+});
+
 test('backoff grows, has jitter and is capped', () => {
   expect(backoffDelay(0, 0)).toBe(250);
   expect(backoffDelay(0, 1)).toBe(500);

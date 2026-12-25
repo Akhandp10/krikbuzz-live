@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { signUp } from './helpers.js';
+import { expect, signUp, test } from './helpers.js';
 
 test('tapping a bucket asks for an account, then saves that same pick and scores it', async ({ page }) => {
   test.setTimeout(90_000);

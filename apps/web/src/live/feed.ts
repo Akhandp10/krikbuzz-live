@@ -67,6 +67,8 @@ export class LiveFeed {
   private attempt = 0;
   /** While catching up: the seq that makes us live. */
   private target = 0;
+  /** Grows when the reader asks for older balls, so they are not trimmed right away. */
+  private keep = KEEP;
   private filling = false;
   private early: Ball[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -98,6 +100,20 @@ export class LiveFeed {
     clearTimeout(this.silenceTimer);
     clearTimeout(this.notifyTimer);
     this.dropSocket();
+  }
+
+  /** Loads the balls before the oldest one shown. They do not touch the live position. */
+  async loadEarlier(): Promise<void> {
+    const oldest = this.snapshot.balls[0]?.seq;
+    if (oldest === undefined || oldest === 1) return;
+    const since = Math.max(0, oldest - 1 - FIRST_LOAD * 2);
+    const earlier = await this.deps.getBalls(since);
+    const first = this.snapshot.balls[0]!.seq; // The list may have been trimmed meanwhile.
+    const older = earlier.filter((b) => b.seq < first);
+    if (older.at(-1)?.seq !== first - 1) return;
+    // Leave room for new balls too, or each one would push out the oldest again.
+    this.keep = this.snapshot.balls.length + older.length + KEEP;
+    this.set({ balls: [...older, ...this.snapshot.balls] });
   }
 
   /** Call when the tab becomes visible or the network returns: do not wait for the backoff. */
@@ -237,7 +253,7 @@ export class LiveFeed {
       lastSeq = ball.seq;
       score = ball.score;
     }
-    this.set({ balls: balls.slice(-KEEP), lastSeq, score });
+    this.set({ balls: balls.slice(-this.keep), lastSeq, score });
     this.settle();
     if (this.early.length > 0) void this.fillGap();
   }

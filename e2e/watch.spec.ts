@@ -1,4 +1,5 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import type { Page, WebSocketRoute } from '@playwright/test';
+import { expect, test } from './helpers.js';
 
 const status = (page: Page) => page.getByTestId('live-status');
 const isLive = (page: Page) => expect(status(page)).toHaveAttribute('data-status', 'live');

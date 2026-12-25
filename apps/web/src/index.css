@@ -17,6 +17,12 @@
   --color-wicket: #bd2138;
   --color-danger: var(--danger);
   --animate-pop: pop 320ms ease-out;
+  --animate-wicket: wicket 900ms ease-out;
+  @keyframes wicket {
+    from {
+      background: var(--color-wicket);
+    }
+  }
   @keyframes pop {
     40% {
       transform: scale(1.12);
@@ -25,7 +31,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #eceaf3;
   --card: #fbfaff;
   --ink: #1d1733;
@@ -34,16 +40,15 @@
   --board: #211a3d;
   --danger: #a81a30;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #120e22;
-    --card: #1c1633;
-    --ink: #efebff;
-    --muted: #aaa2c9;
-    --line: #372e59;
-    --board: #2a2052;
-    --danger: #ff9aa8;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #120e22;
+  --card: #1c1633;
+  --ink: #efebff;
+  --muted: #aaa2c9;
+  --line: #372e59;
+  --board: #2a2052;
+  --danger: #ff9aa8;
 }
 
 body {

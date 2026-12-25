@@ -61,12 +61,14 @@ function Chase({ score }: { score: Score }) {
 export function Scoreboard(props: { live: LiveSnapshot; match: MatchStatus | undefined }) {
   const { score, status, viewers } = props.live;
   const label = statusLabel(status, props.match);
+  const wicketJustFell = status === 'live' && props.live.balls.at(-1)?.wicket != null;
   return (
     <section
       aria-label="Scoreboard"
-      className="sticky top-0 z-10 bg-board text-board-ink shadow-lg shadow-black/20 lg:overflow-hidden lg:rounded-xl"
+      className="z-10 bg-board [@media(min-height:32rem)]:sticky top-0 text-board-ink shadow-lg shadow-black/20 lg:overflow-hidden lg:rounded-xl"
     >
-      <div className="px-4 pt-3 pb-2.5">
+      {/* A new key restarts the animation: a short red flash when a wicket falls. */}
+      <div key={score?.wickets} className={`px-4 pt-3 pb-2.5 ${wicketJustFell ? 'animate-wicket' : ''}`}>
         <div className="flex items-center justify-between gap-3 text-sm text-board-muted">
           <p data-testid="live-status" data-status={status} className="flex items-center gap-2 text-board-ink">
             <span aria-hidden="true" className={`size-2.5 rounded-full ${label.dot}`} />

@@ -51,7 +51,10 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
 
   // On a phone the match list pushes the message box below the screen, so show it.
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => form.current?.scrollIntoView({ block: 'nearest' }), []);
+  useEffect(() => {
+    // Braces matter: new browsers return a Promise here, and React would call it as a cleanup.
+    form.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
