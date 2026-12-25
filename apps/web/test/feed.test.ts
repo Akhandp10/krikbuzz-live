@@ -42,7 +42,7 @@ function setup(latest: number) {
       : Promise.resolve(Array.from({ length: server.latest - since }, (_, i) => ball(since + 1 + i))),
   );
   const getDetails = vi.fn(() =>
-    server.down ? fail() : Promise.resolve({ latestSeq: server.latest, scoreboard: score(server.latest), predictionWindow: slots(server.latest) } as MatchDetails),
+    server.down ? fail() : Promise.resolve({ latestSeq: server.latest, scoreboard: score(server.latest), predictionWindow: slots(server.latest), summaries: [] as MatchDetails['summaries'] } as MatchDetails),
   );
   const feed = new LiveFeed({
     getDetails,
@@ -214,6 +214,15 @@ test('the prediction window follows the newest ball, and other messages reach li
   t.sockets[1]!.onopen!();
   await tick();
   expect(t.feed.getSnapshot().openOvers).toEqual(slots(12));
+});
+
+test('later commentary replaces the line of its ball only', async () => {
+  const t = await liveAtFive();
+  const send = (ballSeq: number, text: string) =>
+    t.sockets[0]!.onmessage!({ data: JSON.stringify({ type: 'commentary', matchId: 'demo', ballSeq, text, source: 'ai' }) });
+  send(4, 'Better.');
+  send(99, 'For a ball we do not have.');
+  expect(t.feed.getSnapshot().balls.map((b) => b.commentary)).toEqual([null, null, null, 'Better.', null]);
 });
 
 test('backoff grows, has jitter and is capped', () => {

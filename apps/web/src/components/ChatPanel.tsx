@@ -49,6 +49,10 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
     if (following) list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [newest, following]);
 
+  // On a phone the match list pushes the message box below the screen, so show it.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.scrollIntoView({ block: 'nearest' }), []);
+
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -127,7 +131,7 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
           </Button>
         )}
       </div>
-      <form onSubmit={submit} className="p-4">
+      <form ref={form} onSubmit={submit} className="p-4">
         {error && (
           <p role="alert" className="pb-2 font-semibold text-danger">
             {error}

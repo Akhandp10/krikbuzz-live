@@ -3,6 +3,7 @@ import type {
   Ball,
   Bucket,
   ChatEntry,
+  InningsSummary,
   LeaderboardRow,
   MatchSummary,
   Prediction,
@@ -16,6 +17,7 @@ export interface MatchDetails {
   scoreboard: Score | null;
   scorecard: Scorecard;
   predictionWindow: Slot[];
+  summaries: InningsSummary[];
   latestSeq: number;
 }
 
@@ -87,3 +89,11 @@ export const getChat = (id: string, signal?: AbortSignal) =>
   get<{ messages: ChatEntry[] }>(`${matchPath(id)}/chat`, signal).then((r) => r.messages);
 export const postChat = (id: string, token: string, text: string) =>
   request<{ message: ChatEntry }>(`${matchPath(id)}/chat`, { token, body: { text } }).then((r) => r.message);
+
+export interface AskAnswer {
+  answer: string;
+  /** The stored data the answer was made from. Null when it could not be answered. */
+  facts: Record<string, unknown> | null;
+}
+export const postQuestion = (id: string, question: string, token?: string) =>
+  request<AskAnswer>(`${matchPath(id)}/ask`, { token, body: { question } });

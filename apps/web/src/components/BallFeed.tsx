@@ -1,9 +1,10 @@
 import type { Ball } from '@krikbuzz/shared';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { ballKind, groupByOver, outcome, type OverGroup } from '../describe.js';
 import type { LiveSnapshot } from '../live/feed.js';
 import { BallBadge } from './BallBadge.js';
 import { Notice } from './Notice.js';
+import { SummaryCard } from './SummaryCard.js';
 
 /** Roughly the height of the sticky scoreboard. */
 const STICKY_BOARD_PX = 220;
@@ -21,6 +22,11 @@ function BallRow({ ball }: { ball: Ball }) {
           {ball.freeHit && ', free hit'}
         </span>
         <span className={strong ? 'font-semibold' : ''}>{ball.commentary ?? outcome(ball)}</span>
+        {ball.commentarySource === 'ai' && (
+          <span className="ml-1.5 rounded border border-line px-1 text-xs text-muted" title="This line was written by AI">
+            AI
+          </span>
+        )}
       </p>
     </li>
   );
@@ -98,9 +104,15 @@ export function BallFeed({ live, retry }: { live: LiveSnapshot; retry: () => voi
       )}
       {shown.length > 0 ? (
         <ol data-testid="feed">
-          {groupByOver(shown).map((group) => (
-            <Over key={group.key} group={group} />
-          ))}
+          {groupByOver(shown).map((group) => {
+            const summary = group.balls[0]!.score.inningsEnded && live.summaries.get(`${group.runNo}.${group.innings}`);
+            return (
+              <Fragment key={group.key}>
+                {summary && <SummaryCard summary={summary} team={group.team} />}
+                <Over group={group} />
+              </Fragment>
+            );
+          })}
         </ol>
       ) : live.status === 'reconnecting' ? (
         <Notice title="No connection" action="Try again" onAction={retry}>

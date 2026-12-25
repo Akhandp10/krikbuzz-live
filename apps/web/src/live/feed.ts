@@ -1,4 +1,4 @@
-import { ServerMessage, type Ball, type Score, type SideMessage, type Slot } from '@krikbuzz/shared';
+import { ServerMessage, type Ball, type InningsSummary, type Score, type SideMessage, type Slot } from '@krikbuzz/shared';
 import type { MatchDetails } from '../api.js';
 
 export type LiveStatus = 'connecting' | 'catching-up' | 'live' | 'reconnecting';
@@ -12,6 +12,8 @@ export interface LiveSnapshot {
   viewers: number | null;
   /** Overs that can be predicted now. */
   openOvers: Slot[];
+  /** Innings summaries seen so far, by "run.innings". */
+  summaries: ReadonlyMap<string, InningsSummary>;
   /** Set only when there is nothing to show yet: the first load failed. */
   failure: 'not-found' | 'unreachable' | null;
 }
@@ -52,6 +54,7 @@ export class LiveFeed {
     lastSeq: 0,
     viewers: null,
     openOvers: [],
+    summaries: new Map(),
     failure: null,
   };
   private readonly listeners = new Set<() => void>();
@@ -128,6 +131,7 @@ export class LiveFeed {
           failure: null,
         });
         this.setOpenOvers(details.predictionWindow, details.latestSeq);
+        this.addSummaries(details.summaries);
         this.target = details.latestSeq;
         this.loaded = true;
       }
@@ -169,6 +173,7 @@ export class LiveFeed {
       this.target = details.latestSeq;
       // The window may have changed while we were away, and that message is not replayed.
       this.setOpenOvers(details.predictionWindow, details.latestSeq);
+      this.addSummaries(details.summaries);
     } catch {
       this.target = this.snapshot.lastSeq; // Only the label depends on it.
     }
@@ -195,7 +200,22 @@ export class LiveFeed {
     if (message.type === 'ball') return this.accept([message]);
     if (message.type === 'presence') this.set({ viewers: message.viewers });
     if (message.type === 'prediction_window') this.setOpenOvers(message.open, message.ballSeq);
+    if (message.type === 'innings_summary') this.addSummaries([message]);
+    if (message.type === 'commentary') this.setCommentary(message.ballSeq, message.text, message.source);
     this.messageListeners.forEach((l) => l(message));
+  }
+
+  private addSummaries(list: InningsSummary[]): void {
+    const summaries = new Map(this.snapshot.summaries);
+    for (const s of list) summaries.set(`${s.runNo}.${s.innings}`, s);
+    this.set({ summaries });
+  }
+
+  private setCommentary(seq: number, commentary: string, commentarySource: 'ai' | 'template'): void {
+    const { balls } = this.snapshot;
+    const index = balls.findIndex((b) => b.seq === seq);
+    if (index < 0 || balls[index]!.commentary === commentary) return;
+    this.set({ balls: balls.with(index, { ...balls[index]!, commentary, commentarySource }) });
   }
 
   private setOpenOvers(openOvers: Slot[], seq: number): void {

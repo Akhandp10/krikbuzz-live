@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getMatchDetails } from './api.js';
 import { useAuth } from './auth/context.js';
 import { Announcer } from './components/Announcer.js';
+import { AskPanel } from './components/AskPanel.js';
 import { BallFeed } from './components/BallFeed.js';
 import { ChatPanel } from './components/ChatPanel.js';
 import { MatchNav } from './components/MatchNav.js';
@@ -18,6 +19,7 @@ const TABS = [
   { id: 'scorecard', label: 'Scorecard' },
   { id: 'predict', label: 'Predict' },
   { id: 'chat', label: 'Chat' },
+  { id: 'ask', label: 'Ask' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -96,6 +98,7 @@ function MatchView({ matchId }: { matchId: string }) {
           {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
           {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
           {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
+          {tab === 'ask' && <AskPanel matchId={matchId} />}
         </div>
       </div>
     </>
