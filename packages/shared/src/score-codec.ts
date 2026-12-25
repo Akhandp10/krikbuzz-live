@@ -19,7 +19,13 @@ const legalBalls = (overs: string): number => {
   const [whole, rest] = overs.split('.');
   return Number(whole) * BALLS_PER_OVER + Number(rest);
 };
-const playersOf = ({ teams }: ScoreContext) => teams.flatMap((t) => t.players.map((p) => p.name));
+const playerLists = new WeakMap<ScoreContext['teams'], string[]>();
+/** Built once per match: this runs for every ball of a long list. */
+function playersOf({ teams }: ScoreContext): string[] {
+  let names = playerLists.get(teams);
+  if (!names) playerLists.set(teams, (names = teams.flatMap((t) => t.players.map((p) => p.name))));
+  return names;
+}
 
 export function packScore(score: Score, context: ScoreContext): string {
   const players = playersOf(context);

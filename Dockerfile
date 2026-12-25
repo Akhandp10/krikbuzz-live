@@ -22,4 +22,6 @@ COPY --from=build /app/apps/web/dist apps/web/dist
 USER node
 EXPOSE 3000
 # Run node directly (not through npm) so SIGTERM reaches the process and shutdown is graceful.
-CMD ["node", "apps/server/dist/index.js"]
+# On a fraction of a CPU, parallel garbage collection threads mostly wait for each other. One
+# thread and a larger young generation made the full ball list about twice as fast there.
+CMD ["node", "--single-threaded-gc", "--max-semi-space-size=16", "apps/server/dist/index.js"]

@@ -9,6 +9,7 @@ import type { Logger } from '../logger.js';
 import { BALL_PAGE, readBallsAfter, readRecentBalls } from '../matches/balls.js';
 import { findMatch, stateOf } from '../matches/service.js';
 import type { Bus, BusEvent } from './bus.js';
+import { restAfter } from '../yield.js';
 import { Semaphore } from '../semaphore.js';
 import { Room, toEntry, type Entry } from './room.js';
 
@@ -182,8 +183,11 @@ export class Hub {
    */
   private async replay(room: HubRoom, client: Client): Promise<void> {
     while (client.ws.readyState === WebSocket.OPEN) {
-      const page = room.log.recentAfter(client.lastSentSeq) ?? (await this.readPage(client));
+      const startedAt = performance.now();
+      const inMemory = room.log.recentAfter(client.lastSentSeq);
+      const page = inMemory ?? (await this.readPage(client));
       for (const entry of page) this.sendBall(client, entry);
+      if (!inMemory) await restAfter(startedAt);
       if (page.length > 0) {
         await this.drained(client);
         continue;

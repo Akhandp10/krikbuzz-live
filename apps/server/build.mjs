@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 
-// Only our own shared package is bundled. npm packages stay external because
-// argon2 ships native binaries and pino loads worker files at runtime.
+// Everything goes into one file, except argon2, which is a native binary. Loading hundreds of
+// small package files took most of a 27 second start on a host with a tenth of a CPU.
 await build({
   entryPoints: ['src/index.ts', 'src/db/cli.ts'],
   outbase: 'src',
@@ -11,6 +11,8 @@ await build({
   format: 'esm',
   target: 'node22',
   sourcemap: true,
-  packages: 'external',
+  external: ['@node-rs/argon2', 'pg-native'],
   alias: { '@krikbuzz/shared': '../../packages/shared/src/index.ts' },
+  // Some packages are CommonJS and call require() for Node's own modules.
+  banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
 });
