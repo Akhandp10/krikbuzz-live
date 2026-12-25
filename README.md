@@ -31,7 +31,7 @@ flowchart LR
   AI -. "optional, never in the ball path" .-> LLM[Gemini / Groq]
 ```
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains the design, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) answers the three big
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the design, [docs/DEPLOY.md](docs/DEPLOY.md) the hosting, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) answers the three big
 questions, [docs/DECISIONS.md](docs/DECISIONS.md) lists the choices made, and [docs/BRIEF.md](docs/BRIEF.md) is the full spec.
 
 ## Run it locally
@@ -81,8 +81,8 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | Command | What it does | Last local result |
 |---|---|---|
 | `npm run typecheck`, `npm run lint` | | pass |
-| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 356 pass |
-| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 92 pass |
+| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 359 pass |
+| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 96 pass |
 | `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
 | `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
 | `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 42 pass |
@@ -112,7 +112,10 @@ GitHub Actions runs lint, typecheck, unit and integration tests and the build on
 
 - **One instance only.** There is no Redis bus yet. A second instance would take over the simulator after a crash, but
   its viewers would get balls up to a few seconds late.
-- **After a hard crash** the next ball can be 4 to 5 seconds late, because the lease has to expire. No ball is lost.
+- **The free host sleeps** after 15 minutes without visitors, and the demo pauses with it. Its database expires after 30 days
+  and has to be moved before that ([docs/DEPLOY.md](docs/DEPLOY.md)).
+- **After a hard crash** the next ball can be 4 to 5 seconds late, because the lease has to expire, plus the time a
+  single instance needs to restart. No ball is lost.
   A normal restart does not have this delay.
 - **Free LLM plans are small, and sometimes slow.** One watched match uses about 11 requests a minute. When a request
   hangs or the day's budget is used up, commentary comes from templates. The feed marks AI lines.

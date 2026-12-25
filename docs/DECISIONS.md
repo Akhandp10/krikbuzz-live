@@ -47,3 +47,6 @@ Each entry: what we chose and why.
 - **Passwords are hashed one at a time.** On a tenth of a CPU, many hashes at once would delay the live feed. Many simultaneous signups wait in line instead.
 - **Failed queries are logged without their values**, which can be emails, password hashes or chat texts.
 - **Moving the database loads rows in batches into tables that already have their indexes.** The usual way, building the indexes at the end, ran a 256 MB Postgres out of memory.
+- **The server is bundled into one file and runs with one garbage collection thread.** Found by profiling with 0.1 CPU: start time fell from 27 to 9 s, and the ball list became about twice as fast.
+- **Heavy work rests as long as it works** (`yield.ts`), so a full ball list or a long replay leaves half of the processor to the live match.
+- **On Render a ball comes every 2.3 s instead of 2.5 s**, for more distance to the 3 second limit on a slow processor.

@@ -89,5 +89,24 @@ You need Docker, and about 20 minutes. The site is offline during steps 2 to 7.
 
 ## Measured under these limits
 
-`TODO: memory, latency and sudden-restart results with 0.1 CPU, 512 MB and a 256 MB Postgres.`
-`TODO: local test of the move with the final script.`
+Local Docker on 2026-12-26: the app with 0.1 CPU and 512 MB, Postgres 17 with 0.1 CPU and 256 MB, and (except in the last two rows)
+the full database of 1.28 million balls. A tenth of this laptop's processor may be faster than a tenth of Render's, so the live
+link has to be measured as well.
+
+| Test, with 50 clients connected | Missed / repeated balls | Slowest live ball | Longest gap between balls |
+|---|---|---|---|
+| Normal play | 0 / 0 | 97 ms | 2.8 s |
+| 50 people sign up in the same second | 0 / 0 | 191 ms | 2.4 s |
+| Somebody downloads the full ball list | 0 / 0 | 103 ms | 2.6 s |
+| **App killed (SIGKILL)**, restarted | 0 / 0, no gap in `seq` | 102 ms | 9.7 s, the time to restart |
+| Database killed and restarted | 0 / 0 | | 2.6 s |
+| First start together with an empty database | contract test 16 of 16 | | |
+
+- **Memory:** 111 MB at most in the runs with the final build, 137 MB reported right after a first start. The limit is 512 MB.
+- **Start:** 9 seconds. It was 27 before the server was bundled into one file.
+- **Signups are slow in a rush:** with 50 at once, half waited more than 14 s and the last one 27 s. Password hashing is expensive on
+  purpose, and the live feed goes first. A single signup is quick.
+- **The full ball list** arrives at 1,300 to 1,700 balls a second, so one day of balls takes about 25 seconds. `since` a recent ball is
+  immediate.
+- **Moving the database:** 1.28 million balls restored into a 256 MB Postgres in 16 to 18 seconds and verified row by row, at two cache
+  sizes. The normal `pg_restore` crashed that Postgres in several of these tests.
