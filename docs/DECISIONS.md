@@ -37,3 +37,7 @@ Each entry: what we chose and why.
 - **Ask does not use LLM rewording**, which the brief makes optional. It would add delay and risk for no new information.
 - **Providers: Gemini `gemini-3.5-flash-lite` first, Groq `openai/gpt-oss-20b` as fallback** (docs checked 2026-12-26). Groq's Llama models were shut down in August 2026. Gemini does not publish its free limits, so `GEMINI_RPM` and `GEMINI_RPD` are guesses to compare with AI Studio.
 - **Gemini is called with `store: false`**, so fans' messages are not kept as conversations.
+- **No `upgrade-insecure-requests` in the security policy.** Helmet adds it by default. It made the page blank in every browser when opened over plain http, such as by IP address, and gains nothing because all our assets are relative.
+- **Browser tests run in Chromium and WebKit.** Both bugs of phase 10 (the blank page, and a crash when leaving the chat) depended on the browser. Every test also fails on any uncaught page error.
+- **The scoreboard is sticky only on screens at least 512 px high**, or it would cover most of a phone in landscape.
+- **The theme follows the system until the fan chooses one.** The choice is kept in the browser.

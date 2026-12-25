@@ -80,16 +80,16 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | Command | What it does | Last local result |
 |---|---|---|
 | `npm run typecheck`, `npm run lint` | | pass |
-| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 349 pass |
-| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 91 pass |
+| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 350 pass |
+| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 92 pass |
 | `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
 | `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
-| `E2E_URL=<base> npm run test:e2e` | Playwright on a 360 px screen | 13 pass |
+| `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 42 pass |
 | `npm run build && npm run test:crash` | Kills the simulator 8 times | takeover in 1.5 to 1.9 s, no ball lost |
 | `npm run test:ai` | The real LLM providers, with your keys | `TODO: not run yet` |
 
 The contract test needs `CONTRACT_ADMIN_EMAIL` and `CONTRACT_ADMIN_PASSWORD` for its admin checks. The first run of
-Playwright needs `npx playwright install chromium`. More numbers: [docs/LOAD-TEST.md](docs/LOAD-TEST.md).
+Playwright needs `npx playwright install chromium webkit`. More numbers: [docs/LOAD-TEST.md](docs/LOAD-TEST.md).
 GitHub Actions runs lint, typecheck, unit and integration tests and the build on every push.
 
 ## Requirements, code and proof
@@ -118,4 +118,5 @@ GitHub Actions runs lint, typecheck, unit and integration tests and the build on
   telling word could pass.
 - **The chat word filter is not complete.** Without an LLM key, new or subtle abuse gets through.
 - **The database grows** by about 39 MB a day and is never pruned, because the API must be able to return every ball.
-- **Not tested:** Safari, real phones, screen readers.
+- **Not tested:** real phones, Safari itself (only its engine, WebKit, through Playwright), and screen readers. The
+  accessibility audit is automatic, and such tools find only part of all problems.

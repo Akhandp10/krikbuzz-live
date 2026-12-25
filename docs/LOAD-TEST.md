@@ -32,13 +32,14 @@ The container used 69 MB of memory afterwards.
 
 Storage: about 1.1 KB per ball including indexes, so roughly 39 MB a day or 1.2 GB a month.
 
-## Phases 7 to 9: Docker image, still local (2026-12-26)
+## Phases 7 to 10: Docker image, still local (2026-12-26)
 
 | After phase | Duration | Balls | Delivered (live) | Cuts | Missed | Duplicate | p50 / p95 / max | Longest gap |
 |---|---|---|---|---|---|---|---|---|
 | 7 predictions | 60 s | 24 | 1325 (1099) | 57 | 0 | 0 | 3.5 / 5.5 / 7.5 ms | 2506 ms |
 | 8 chat | 60 s | 24 | 1300 (1093) | 67 | 0 | 0 | 3.5 / 5.5 / 8.5 ms | 2506 ms |
 | 9 AI features, no LLM key set | 120 s | 48 | 2475 (2183) | 134 | 0 | 0 | 1.5 / 4.5 / 7.5 ms | 2512 ms |
+| 10 UI polish | 60 s | 24 | 1450 (1105) | 58 | 0 | 0 | 3.5 / 6.5 / 9.5 ms | 2507 ms |
 
 ## Growth with the number of clients (2026-12-26, local)
 

@@ -12,7 +12,7 @@ Real-time cricket match centre. The full spec is `docs/BRIEF.md`; choices we mad
 - `npm run test:contract -- --url <base>` every endpoint in the brief
 - `npm run test:ai` checks the real LLM providers with the keys in `.env` (about 11 requests each)
 - `npm run test:crash` lease takeover and restart times (needs a build)
-- `E2E_URL=<base> npm run test:e2e` Playwright on a 360px screen
+- `E2E_URL=<base> npm run test:e2e` Playwright at 360px in Chromium and WebKit
 - `npm run test:load -- --url <base> --clients 50 --duration 120`
 
 ## Layout

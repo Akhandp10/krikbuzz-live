@@ -1,8 +1,8 @@
 # Architecture
 
 Krikbuzz Live is one Node service and one Postgres database. The service serves the web client, the
-REST API and the WebSocket on the same origin. Built so far: phases 1 to 9 of `docs/BRIEF.md`
-(live feed, scorecard, accounts, predictions, leaderboard, chat, AI features). This file describes only what exists.
+REST API and the WebSocket on the same origin. Built so far: phases 1 to 10 of `docs/BRIEF.md`
+(live feed, scorecard, accounts, predictions, leaderboard, chat, AI features, admin controls). This file describes only what exists.
 
 ```mermaid
 flowchart LR
