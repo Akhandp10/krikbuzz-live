@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signUp } from './helpers.js';
 
 test('tapping a bucket asks for an account, then saves that same pick and scores it', async ({ page }) => {
   test.setTimeout(90_000);
@@ -8,12 +9,7 @@ test('tapping a bucket asks for an account, then saves that same pick and scores
   const bucket = page.getByRole('button', { name: /^6–10 runs in over/ }).first();
   await bucket.click();
 
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Name').fill('Asha');
-  await dialog.getByLabel('Email').fill(`e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`);
-  await dialog.getByLabel('Password').fill('a-good-password');
-  await dialog.getByRole('button', { name: 'Create account' }).click();
-  await expect(dialog).toBeHidden();
+  await signUp(page, 'Asha');
 
   await expect(page.getByText('Your pick is in: 6–10 runs')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();

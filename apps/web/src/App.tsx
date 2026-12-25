@@ -4,6 +4,7 @@ import { getMatchDetails } from './api.js';
 import { useAuth } from './auth/context.js';
 import { Announcer } from './components/Announcer.js';
 import { BallFeed } from './components/BallFeed.js';
+import { ChatPanel } from './components/ChatPanel.js';
 import { MatchNav } from './components/MatchNav.js';
 import { Notice } from './components/Notice.js';
 import { PredictPanel } from './components/PredictPanel.js';
@@ -16,6 +17,7 @@ const TABS = [
   { id: 'live', label: 'Live' },
   { id: 'scorecard', label: 'Scorecard' },
   { id: 'predict', label: 'Predict' },
+  { id: 'chat', label: 'Chat' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -93,6 +95,7 @@ function MatchView({ matchId }: { matchId: string }) {
           {tab === 'live' && <BallFeed live={live} retry={() => live.feed.wake()} />}
           {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
           {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
+          {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
         </div>
       </div>
     </>

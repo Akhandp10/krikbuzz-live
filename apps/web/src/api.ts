@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   Ball,
   Bucket,
+  ChatEntry,
   LeaderboardRow,
   MatchSummary,
   Prediction,
@@ -81,3 +82,8 @@ export const postPrediction = (id: string, token: string, body: { innings: numbe
   request<{ prediction: Prediction }>(`${matchPath(id)}/predictions`, { token, body });
 export const getLeaderboard = (id: string, scope: 'match' | 'run', signal?: AbortSignal) =>
   get<{ leaderboard: LeaderboardRow[] }>(`${matchPath(id)}/leaderboard?scope=${scope}`, signal).then((r) => r.leaderboard);
+
+export const getChat = (id: string, signal?: AbortSignal) =>
+  get<{ messages: ChatEntry[] }>(`${matchPath(id)}/chat`, signal).then((r) => r.messages);
+export const postChat = (id: string, token: string, text: string) =>
+  request<{ message: ChatEntry }>(`${matchPath(id)}/chat`, { token, body: { text } }).then((r) => r.message);
