@@ -24,3 +24,7 @@ Each entry: what we chose and why.
 - **The client checks a silent socket through REST** after 8 s, because browsers hide pings and a phone's socket can be dead while it looks open.
 - **While a reader is scrolled down the feed is frozen** and a button offers the new balls. This works in every browser, unlike CSS scroll anchoring.
 - **The contract test has groups.** The default runs all of section 3 and fails until phases 7 to 9 exist; `--only core` covers what is built and prints what it left out.
+- **During the second innings, "innings 1" always means this run** and is locked. The next run's first over opens only once the result is known, for one ball interval, because the API contract has no field to name a run.
+- **Fans with equal points, correct picks and time share a rank.** Everyone scored by the same over has the same time.
+- **The leaderboard also lists fans still waiting for their first over**, with 0 points. The REST endpoint returns the best 100, the broadcast the best 10.
+- **Only the visible panel is mounted in the web client**, so a phone watching the feed does not reload the scorecard on every ball.
