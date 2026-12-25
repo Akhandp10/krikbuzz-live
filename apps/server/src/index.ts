@@ -7,6 +7,7 @@ import { seed } from './db/seed.js';
 import { loadEnv } from './env.js';
 import { createLogger } from './logger.js';
 import { InProcessBus } from './realtime/bus.js';
+import { Hub } from './realtime/hub.js';
 import { Simulator } from './sim/simulator.js';
 
 const env = loadEnv();
@@ -30,6 +31,8 @@ const simulator = new Simulator({
 const server = createServer(
   createApp({ env, db: database.db, logger, onSimulationChange: () => simulator.poke() }),
 );
+const hub = new Hub({ db: database.db, bus, logger });
+hub.attach(server);
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'listening'));
 simulator.start();
 
@@ -41,6 +44,7 @@ async function shutdown(signal: string): Promise<void> {
   setTimeout(() => process.exit(1), 10_000).unref();
   // Release the lease first, so another instance can carry on without waiting for it to expire.
   await simulator.stop();
+  await hub.close();
   await new Promise((done) => server.close(done));
   await database.close();
 }

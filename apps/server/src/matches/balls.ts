@@ -1,5 +1,5 @@
 import type { Ball, Score } from '@krikbuzz/shared';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { balls } from '../db/schema.js';
 
@@ -64,4 +64,15 @@ export async function readBallsAfter(db: Db, matchId: string, since: number, lim
     .orderBy(asc(balls.seq))
     .limit(limit);
   return rows.map(rowToBall);
+}
+
+/** The newest `count` balls, ascending. */
+export async function readRecentBalls(db: Db, matchId: string, count: number): Promise<Ball[]> {
+  const rows = await db
+    .select()
+    .from(balls)
+    .where(eq(balls.matchId, matchId))
+    .orderBy(desc(balls.seq))
+    .limit(count);
+  return rows.map(rowToBall).reverse();
 }
