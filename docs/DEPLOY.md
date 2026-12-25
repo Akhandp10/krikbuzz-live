@@ -96,7 +96,9 @@ You need Docker, and about 20 minutes. The site is offline during steps 2 to 7.
 | 50 clients, 120 s | 52 balls, 2,900 delivered (2,395 live), 129 random cuts, **0 missed, 0 repeated** |
 | Live ball, p50 / p95 / slowest | 86 / 224 / 402 ms (clock error at most 51 ms) |
 | Longest gap between balls | 2.3 s |
+| 50 people sign up in the same second | All succeed, half within 7.3 s, the last after 10.3 s. Longest gap between balls 2.3 s |
 | Memory | 92 to 108 MB of 512 MB |
+| Found and fixed | Before the match got right of way over password hashing, bursts of signups had delayed two balls to 3.7 and 3.8 s |
 | A deploy while one fan was watching | Balls stayed at most 2.4 s apart and none was lost. The fan's old connection went silent and was cut, so they saw an 11 s pause before the missed balls arrived. The web client now checks a silent connection after 5 s |
 | Visitor addresses | `X-Forwarded-For` has three entries and the visitor is the third from the right, so `TRUST_PROXY_HOPS` is 3 |
 
@@ -109,7 +111,7 @@ link has to be measured as well.
 | Test, with 50 clients connected | Missed / repeated balls | Slowest live ball | Longest gap between balls |
 |---|---|---|---|
 | Normal play | 0 / 0 | 97 ms | 2.8 s |
-| 50 people sign up in the same second | 0 / 0 | 191 ms | 2.4 s |
+| 50 people sign up in the same second | 0 / 0 | 200 ms | 2.4 s, or 2.8 s right after a restart. Once 3.2 s in the first seconds of a new, empty system |
 | Somebody downloads the full ball list | 0 / 0 | 103 ms | 2.6 s |
 | **App killed (SIGKILL)**, restarted | 0 / 0, no gap in `seq` | 102 ms | 9.7 s, the time to restart |
 | Database killed and restarted | 0 / 0 | | 2.6 s |
@@ -117,7 +119,7 @@ link has to be measured as well.
 
 - **Memory:** 111 MB at most in the runs with the final build, 137 MB reported right after a first start. The limit is 512 MB.
 - **Start:** 9 seconds. It was 27 before the server was bundled into one file.
-- **Signups are slow in a rush:** with 50 at once, half waited more than 14 s and the last one 27 s. Password hashing is expensive on
+- **Signups are slow in a rush:** with 50 at once, half waited about 15 s and the last one up to 35 s. Password hashing is expensive on
   purpose, and the live feed goes first. A single signup is quick.
 - **The full ball list** arrives at 1,300 to 1,700 balls a second, so one day of balls takes about 25 seconds. `since` a recent ball is
   immediate.
