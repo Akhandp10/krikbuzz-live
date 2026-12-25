@@ -1,0 +1,73 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { sql } from 'drizzle-orm';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import type { Db } from './db/client.js';
+import type { Env } from './env.js';
+import { errorHandler, notFound } from './http/errors.js';
+import type { Logger } from './logger.js';
+
+export interface AppDeps {
+  env: Env;
+  db: Db;
+  logger: Logger;
+}
+
+export function createApp({ env, db, logger }: AppDeps): Express {
+  const app = express();
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
+
+  app.use(
+    pinoHttp({
+      logger,
+      // Successful requests are noise at info level; failures are not.
+      customLogLevel: (_req, res, err) =>
+        err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'debug',
+      serializers: {
+        req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }),
+        res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+      },
+    }),
+  );
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // ws/wss spelled out because older Safari does not count them as 'self'.
+          connectSrc: ["'self'", 'ws:', 'wss:'],
+          // Would rewrite http://localhost assets to https outside production.
+          upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
+        },
+      },
+    }),
+  );
+
+  const api = express.Router();
+  api.use(express.json({ limit: '16kb' }));
+  api.get('/health', (_req, res) => void res.json({ status: 'ok' }));
+  api.get('/health/details', async (_req, res) => {
+    const database = await db.execute(sql`select 1`).then(() => 'ok', () => 'down');
+    res.json({
+      status: database === 'ok' ? 'ok' : 'degraded',
+      database,
+      bus: env.REDIS_URL ? 'redis' : 'in-process',
+      uptimeSeconds: Math.round(process.uptime()),
+      memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+      // The load test uses this to correct for clock differences.
+      serverTime: Date.now(),
+    });
+  });
+  api.use(notFound);
+  app.use('/api', api);
+
+  const webDist = resolve(import.meta.dirname, '../../web/dist');
+  if (existsSync(webDist)) {
+    app.use(express.static(webDist, { index: false }));
+    app.get('/{*path}', (_req, res) => res.sendFile(resolve(webDist, 'index.html')));
+  }
+
+  app.use(errorHandler(logger));
+  return app;
+}
