@@ -1,0 +1,29 @@
+# Real AI check
+
+Run on 2026-12-26 from a laptop in India with a free Gemini key. Small samples: they show that it works, not exact rates.
+
+## The whole app for one minute (Docker, real key, 50 clients connected)
+
+| What | Result |
+|---|---|
+| Commentary | 22 final lines: 17 by AI, 5 templates. Final line after 5.2 s (median), 8.0 s at most |
+| Chat, 4 messages | 0.86 to 0.89 s each. A swear-free insult was blocked with 422, the 3 friendly ones passed |
+| Ask, 3 questions | 0.86 to 1.34 s. One right, one honestly declined, one ("last over me kya hua") not understood, fixed since |
+| Load test at the same time | 0 missed, 0 duplicate, slowest live ball 13.5 ms |
+
+## `npm run test:ai`, all runs
+
+| Run | Requests answered | Median | Commentary kept by our check | Ask, of those answered | Moderation |
+|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite`, first prompts | 8 of 11 | 3.3 s | 12 of 12 | 4 of 4 | 10 of 10 |
+| `gemini-3.1-flash-lite`, livelier prompts | 11 of 11 | 1.3 s | 14 of 18 | 5 of 5 | 10 of 10 |
+| the same, field positions refused | 9 of 11 | 1.3 s | 11 of 12 | 4 of 4 | 10 of 10 |
+| the same, claims about earlier balls refused | 11 of 11 | 1.2 s | 17 of 18 | 5 of 5 | 10 of 10 |
+
+Unanswered requests were timeouts or HTTP 503 ("high demand"). The app then uses templates, the keyword matcher or the
+word filter.
+
+## What reading the output taught us
+
+The check let through some lines that held no wrong number or name, but still said things we never told the model. These are now
+refused: field positions ("through the covers") and claims about earlier balls ("another four", "off the mark").

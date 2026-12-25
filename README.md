@@ -71,7 +71,8 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | `LEASE_RENEW_MS`, `LEASE_TTL_MS` | 500, 1800 | Simulator lease |
 | `LLM_PRIMARY`, `LLM_FALLBACK` | gemini, groq | `gemini`, `groq` or `none` |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | none | Without a key that provider is skipped |
-| `GEMINI_MODEL`, `GROQ_MODEL` | `gemini-3.5-flash-lite`, `openai/gpt-oss-20b` | |
+| `GEMINI_MODEL`, `GROQ_MODEL` | `gemini-3.1-flash-lite`, `openai/gpt-oss-20b` | |
+| `GEMINI_FALLBACK_MODEL` | none | Second Gemini model, used with the same key when the first is overloaded |
 | `GEMINI_RPM`, `GEMINI_RPD`, `GROQ_RPM`, `GROQ_RPD` | 10, 500, 8, 90 | Our own budgets per minute and per day |
 | `REDIS_URL` | none | Reserved for scale-out, which is not built. Setting it only logs a warning |
 
@@ -80,13 +81,13 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | Command | What it does | Last local result |
 |---|---|---|
 | `npm run typecheck`, `npm run lint` | | pass |
-| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 350 pass |
+| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 356 pass |
 | `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 92 pass |
 | `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
 | `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
 | `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 42 pass |
 | `npm run build && npm run test:crash` | Kills the simulator 8 times | takeover in 1.5 to 1.9 s, no ball lost |
-| `npm run test:ai` | The real LLM providers, with your keys | `TODO: not run yet` |
+| `npm run test:ai` | The real LLM providers, with your keys | Gemini 3.1 Flash-Lite: see [docs/AI-CHECK.md](docs/AI-CHECK.md). Groq: not run |
 
 The contract test needs `CONTRACT_ADMIN_EMAIL` and `CONTRACT_ADMIN_PASSWORD` for its admin checks. The first run of
 Playwright needs `npx playwright install chromium webkit`. More numbers: [docs/LOAD-TEST.md](docs/LOAD-TEST.md).
@@ -113,7 +114,8 @@ GitHub Actions runs lint, typecheck, unit and integration tests and the build on
   its viewers would get balls up to a few seconds late.
 - **After a hard crash** the next ball can be 4 to 5 seconds late, because the lease has to expire. No ball is lost.
   A normal restart does not have this delay.
-- **Free LLM plans are small.** When the day's budget is used up, commentary comes from templates. The feed marks AI lines.
+- **Free LLM plans are small, and sometimes slow.** One watched match uses about 11 requests a minute. When a request
+  hangs or the day's budget is used up, commentary comes from templates. The feed marks AI lines.
 - **The commentary check compares words, not meaning.** It refuses some good lines, and a wrong claim made without any
   telling word could pass.
 - **The chat word filter is not complete.** Without an LLM key, new or subtle abuse gets through.
