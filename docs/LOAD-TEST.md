@@ -23,3 +23,11 @@ every 0.5 s on its own timer:
 
 The worst case is a kill just before a ball is due: up to 2.5 s already waited, plus the takeover. So a
 hard crash can still exceed 3 s between balls, by about a second or two.
+
+## Phase 6: the production Docker image (2026-12-26, still local)
+
+50 clients, 120 s, against the container: 48 balls, 2650 delivered (2200 live), 127 random cuts,
+0 missed, 0 duplicate, p50 / p95 / max 2.5 / 4.5 / 6.5 ms, longest gap between balls 2509 ms. Pass.
+The container used 69 MB of memory afterwards.
+
+Storage: about 1.1 KB per ball including indexes, so roughly 39 MB a day or 1.2 GB a month.
