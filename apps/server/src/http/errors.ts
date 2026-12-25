@@ -41,6 +41,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     }
     // Body parser errors (bad JSON, too large) and malformed URLs carry a 4xx status.
     const status = (err as { status?: unknown } | null)?.status;
+    if (status === 404) return void res.status(404).json(errorBody('NOT_FOUND', 'Not found.'));
     if (typeof status === 'number' && status >= 400 && status < 500) {
       return void res.status(400).json(errorBody('INVALID_INPUT', 'The request could not be read.'));
     }

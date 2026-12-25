@@ -75,8 +75,17 @@ export function createApp({ env, db, bus, logger, onSimulationChange = () => {} 
 
   const webDist = resolve(import.meta.dirname, '../../web/dist');
   if (existsSync(webDist)) {
+    // Vite puts a content hash in these names, so they can be cached forever. A missing
+    // one is a real 404: answering with index.html would be cached as a broken script.
+    app.use(
+      '/assets',
+      express.static(resolve(webDist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }),
+    );
     app.use(express.static(webDist, { index: false }));
-    app.get('/{*path}', (_req, res) => res.sendFile(resolve(webDist, 'index.html')));
+    // Every other path is a page of the client. Always revalidated, so a deploy shows at once.
+    app.get('/{*path}', (_req, res) => {
+      res.sendFile(resolve(webDist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' }, cacheControl: false });
+    });
   }
 
   app.use(errorHandler(logger));
