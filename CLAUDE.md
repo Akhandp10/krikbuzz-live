@@ -9,7 +9,8 @@ Real-time cricket match centre. The full spec is `docs/BRIEF.md`; choices we mad
 - `npm run typecheck`, `npm run lint`, `npm test` (`test:unit`, `test:int`; integration needs Postgres)
 - `npm run db:generate` create a SQL migration after editing `apps/server/src/db/schema.ts`
 - `npm run build && npm start` production build and run
-- `npm run test:contract -- --url <base>` every endpoint in the brief (`--only core,predictions,chat` until phase 9)
+- `npm run test:contract -- --url <base>` every endpoint in the brief
+- `npm run test:ai` checks the real LLM providers with the keys in `.env` (about 11 requests each)
 - `npm run test:crash` lease takeover and restart times (needs a build)
 - `E2E_URL=<base> npm run test:e2e` Playwright on a 360px screen
 - `npm run test:load -- --url <base> --clients 50 --duration 120`

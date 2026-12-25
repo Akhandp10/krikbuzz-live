@@ -1,8 +1,8 @@
 # Architecture
 
 Krikbuzz Live is one Node service and one Postgres database. The service serves the web client, the
-REST API and the WebSocket on the same origin. Built so far: phases 1 to 8 of `docs/BRIEF.md`
-(live feed, scorecard, accounts, predictions, leaderboard, chat). This file describes only what exists.
+REST API and the WebSocket on the same origin. Built so far: phases 1 to 9 of `docs/BRIEF.md`
+(live feed, scorecard, accounts, predictions, leaderboard, chat, AI features). This file describes only what exists.
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,12 @@ flowchart LR
     Sim --> Engine
     Sim -- after commit --> Bus --> Hub
   end
+  LLM[Gemini, then Groq]
+  AI[Commentary, summaries,<br/>Ask, chat moderation]
+  Sim -. after commit, never awaited .-> AI
+  API --> AI
+  AI -. budget, deadline .-> LLM
+  AI --> Bus
   DB[(Postgres)]
   UI -- /api --> API --> DB
   Feed <-- /ws --> Hub
@@ -37,6 +43,10 @@ flowchart LR
 | `apps/server/src/realtime/room.ts` | Ordered, gap-free ball log of one match |
 | `apps/server/src/realtime/hub.ts` | Clients: replay, live fan-out, slow and dead sockets |
 | `apps/server/src/predictions/` | Placing, scoring and ranking predictions |
+| `apps/server/src/ai/text-check.ts` | Finds invented numbers and names in LLM text |
+| `apps/server/src/ai/commentary*.ts` | Template and AI commentary, and the check that a line is true to its ball |
+| `apps/server/src/ai/summary.ts` | Innings summary with three highlights |
+| `apps/server/src/ai/ask/` | Question to function to stored data to sentence |
 | `apps/server/src/chat/` | Word filter, LLM moderation, saving and broadcasting messages |
 | `apps/server/src/llm/` | One interface for all LLM providers: budget, fallback, deadline, schema check |
 | `apps/server/src/auth/` | Signup, login, tokens, role guards |
@@ -91,6 +101,26 @@ The primary key `(match_id, seq)` makes a doubled ball impossible even if everyt
 
 Blocked messages get 422 and are never stored. The client renders messages as plain text.
 
+## AI: how invented facts are kept out
+
+The LLM never supplies a statistic. Each feature works without any API key.
+
+| Feature | What the LLM may do | What stops a wrong fact |
+|---|---|---|
+| Commentary | Reword the facts of one ball | The line is refused if it has a number, name, outcome or role that is not in that ball |
+| Ask | Choose one of 16 functions and its arguments | Our code runs the function on stored data and builds the sentence. A player the fan did not mention is not accepted |
+| Innings summary | Write text with placeholders such as `{top_scorer}` and pick 3 of our highlights | Any number or name of its own is refused. Our code fills in finished phrases that keep a player and their number together |
+| Chat moderation | Say yes or no per message | The word filter has already run, and a missing answer never blocks the chat |
+
+**Commentary step by step.** A template line is stored in the ball transaction, so every ball has commentary
+from the start. After the broadcast, balls wait up to 4 seconds and go to the LLM together (6 at most). A line
+that passes the check replaces the template in Postgres and in the hub's memory and is sent as a `commentary`
+message. After 8 seconds, or when nobody watches or the budget is used up, the template stays. The stored
+`commentary_source` says which one it is.
+
+**Budgets.** `llm/budget.ts` limits requests per minute and per day for each provider. 40% is reserved for people
+who are waiting (chat, Ask). A 429 pauses that provider for as long as it asks, and the other one is used.
+
 ## Security
 
 Passwords are argon2id hashes. Tokens are HS256 JWTs valid for 24 hours that hold only the user id; the
@@ -101,4 +131,6 @@ errors have one shape and never include a stack trace, and Helmet sets a content
 
 - One instance. The bus is in-process, and a second instance would learn of balls from Postgres up to a few seconds late.
 - After a hard crash the next ball can be 4 to 5 s late, because the lease has to expire first. No ball is lost.
+- Free LLM plans are small (Groq: 100 requests a day). When the day's budget is gone, commentary is template-only until midnight UTC.
+- The commentary check compares words, not meaning. It refuses some good lines, and a wrong claim made without any telling word could pass.
 - `balls` grows by about 39 MB a day and is never pruned, because `since` must be able to return every ball.
