@@ -1,0 +1,121 @@
+# Krikbuzz Live
+
+A real-time cricket match centre. The score reaches every fan in well under a second, a fan who loses the
+network catches up without missing a ball, and the match comes with AI commentary, over-by-over predictions,
+moderated chat and questions answered from the match's own data. Teams and players are fictional.
+
+**Live link:** `TODO: not deployed yet`
+
+| Live test | Result |
+|---|---|
+| Contract test against the live link | `TODO: not run yet` |
+| 50 clients for 120 s against the live link | `TODO: not run yet` |
+
+All results below are from local runs (one MacBook Air, server in Docker). They contain no real network.
+
+## How it works
+
+```mermaid
+flowchart LR
+  Fan[Fan's browser] -- "/api and /ws, one origin" --> App
+  subgraph App[One Node service]
+    API[REST API]
+    Hub[WebSocket hub]
+    Sim[Simulator + scoring engine]
+    AI[AI features]
+  end
+  Sim -- "1. save ball" --> DB[(Postgres)]
+  Sim -- "2. then broadcast" --> Hub
+  Hub -- replay --> DB
+  API --> DB
+  AI -. "optional, never in the ball path" .-> LLM[Gemini / Groq]
+```
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the design, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) answers the three big
+questions, [docs/DECISIONS.md](docs/DECISIONS.md) lists the choices made, and [docs/BRIEF.md](docs/BRIEF.md) is the full spec.
+
+## Run it locally
+
+You need Node 22.12 or newer (CI uses 24) and Docker.
+
+```bash
+git clone https://github.com/Akhandp10/krikbuzz-live && cd krikbuzz-live
+npm ci
+cp .env.example .env          # then set JWT_SECRET, for example to the output of: openssl rand -hex 32
+npm run db:up                 # Postgres on 54330 and Redis on 6390 (Redis is not used yet)
+npm run dev                   # open http://localhost:5173
+```
+
+The server creates its tables and sample matches when it starts. To get an admin, set `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` in `.env` before starting. No LLM key is needed.
+
+For the production build: `npm run build`, then `node --env-file=.env apps/server/dist/index.js`, and open port 3000.
+
+## Environment
+
+The server checks these at startup and names any that are wrong. `.env.example` has comments for each.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | required | Postgres connection string |
+| `JWT_SECRET` | required | At least 32 characters |
+| `PORT` | 3000 | HTTP and WebSocket port |
+| `NODE_ENV`, `LOG_LEVEL` | development, info | |
+| `DATABASE_POOL_MAX` | 10 | Postgres connections |
+| `MIGRATE_ON_START` | true | Run migrations and the repeatable seed on boot |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | none | Creates or promotes the admin. Set both or neither |
+| `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_SECONDS` | 300, 300 | Signup and login attempts per IP |
+| `ASK_RATE_LIMIT_PER_MINUTE` | 30 | Questions per fan, or per IP without a login |
+| `TRUST_PROXY_HOPS` | 0 | Reverse proxies in front of the server. Must be right for the limits per IP |
+| `BALL_INTERVAL_MS` | 2500 | Time between balls |
+| `LEASE_RENEW_MS`, `LEASE_TTL_MS` | 500, 1800 | Simulator lease |
+| `LLM_PRIMARY`, `LLM_FALLBACK` | gemini, groq | `gemini`, `groq` or `none` |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | none | Without a key that provider is skipped |
+| `GEMINI_MODEL`, `GROQ_MODEL` | `gemini-3.5-flash-lite`, `openai/gpt-oss-20b` | |
+| `GEMINI_RPM`, `GEMINI_RPD`, `GROQ_RPM`, `GROQ_RPD` | 10, 500, 8, 90 | Our own budgets per minute and per day |
+| `REDIS_URL` | none | Reserved for scale-out, which is not built. Setting it only logs a warning |
+
+## Tests
+
+| Command | What it does | Last local result |
+|---|---|---|
+| `npm run typecheck`, `npm run lint` | | pass |
+| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 349 pass |
+| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 91 pass |
+| `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
+| `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
+| `E2E_URL=<base> npm run test:e2e` | Playwright on a 360 px screen | 13 pass |
+| `npm run build && npm run test:crash` | Kills the simulator 8 times | takeover in 1.5 to 1.9 s, no ball lost |
+| `npm run test:ai` | The real LLM providers, with your keys | `TODO: not run yet` |
+
+The contract test needs `CONTRACT_ADMIN_EMAIL` and `CONTRACT_ADMIN_PASSWORD` for its admin checks. The first run of
+Playwright needs `npx playwright install chromium`. More numbers: [docs/LOAD-TEST.md](docs/LOAD-TEST.md).
+GitHub Actions runs lint, typecheck, unit and integration tests and the build on every push.
+
+## Requirements, code and proof
+
+| | Requirement | Code | Proof |
+|---|---|---|---|
+| M1 | Accounts, roles, security | `apps/server/src/auth`, `http/errors.ts` | `auth.test.ts`, contract test |
+| M2 | Scoring engine and simulator | `packages/shared/src/engine.ts`, `apps/server/src/sim` | `engine*.test.ts`, `delivery.test.ts`, `simulator.test.ts`, `test:crash` |
+| M3 | Realtime feed with gap-free replay | `apps/server/src/realtime`, `apps/web/src/live/feed.ts` | `hub.test.ts`, `feed.test.ts`, `test:load` |
+| M4 | Predictions and leaderboard | `packages/shared/src/predictions.ts`, `apps/server/src/predictions` | both `predictions.test.ts` files, `predict.spec.ts` |
+| M5 | Moderated chat | `apps/server/src/chat` | `local-filter.test.ts`, `chat.test.ts`, `chat.spec.ts` |
+| M6 | AI commentary and Ask the match | `apps/server/src/ai`, `apps/server/src/llm` | `guardrails.test.ts`, `ask.test.ts`, `ai.test.ts`, with a fake LLM |
+| M7 | Mobile-first web client | `apps/web/src` | `e2e/` |
+| G1 | Two instances through Redis | **Not built** | |
+| G2 | AI innings summary | `apps/server/src/ai/summary.ts` | `guardrails.test.ts`, `ai.test.ts` |
+| Bonus | Offline scorecard (PWA), voice, push | **Not built** | |
+
+## Known limits
+
+- **One instance only.** There is no Redis bus yet. A second instance would take over the simulator after a crash, but
+  its viewers would get balls up to a few seconds late.
+- **After a hard crash** the next ball can be 4 to 5 seconds late, because the lease has to expire. No ball is lost.
+  A normal restart does not have this delay.
+- **Free LLM plans are small.** When the day's budget is used up, commentary comes from templates. The feed marks AI lines.
+- **The commentary check compares words, not meaning.** It refuses some good lines, and a wrong claim made without any
+  telling word could pass.
+- **The chat word filter is not complete.** Without an LLM key, new or subtle abuse gets through.
+- **The database grows** by about 39 MB a day and is never pruned, because the API must be able to return every ball.
+- **Not tested:** Safari, real phones, screen readers.

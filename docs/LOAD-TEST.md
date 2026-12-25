@@ -39,3 +39,14 @@ Storage: about 1.1 KB per ball including indexes, so roughly 39 MB a day or 1.2 
 | 7 predictions | 60 s | 24 | 1325 (1099) | 57 | 0 | 0 | 3.5 / 5.5 / 7.5 ms | 2506 ms |
 | 8 chat | 60 s | 24 | 1300 (1093) | 67 | 0 | 0 | 3.5 / 5.5 / 8.5 ms | 2506 ms |
 | 9 AI features, no LLM key set | 120 s | 48 | 2475 (2183) | 134 | 0 | 0 | 1.5 / 4.5 / 7.5 ms | 2512 ms |
+
+## Growth with the number of clients (2026-12-26, local)
+
+Production build without Docker, server and clients on the same MacBook Air, 25 s each. CPU is what the server
+process used, including connecting clients and replays. A ball message has 844 bytes on average, 921 at most (32 balls).
+
+| Clients | Delivered | Cuts | Missed | p50 / p95 / max | Server CPU | Server memory |
+|---|---|---|---|---|---|---|
+| 50 | 510 | 16 | 0 | 2.5 / 4.5 / 6.5 ms | 0.41 s | 132 MB |
+| 500 | 5600 | 179 | 0 | 7.5 / 16.5 / 19.5 ms | 0.82 s | 106 MB |
+| 1000 | 12200 | 359 | 0 | 11.5 / 25.5 / 32.5 ms | 1.13 s | 154 MB |
