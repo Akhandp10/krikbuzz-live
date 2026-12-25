@@ -50,3 +50,4 @@ Each entry: what we chose and why.
 - **The server is bundled into one file and runs with one garbage collection thread.** Found by profiling with 0.1 CPU: start time fell from 27 to 9 s, and the ball list became about twice as fast.
 - **Heavy work rests as long as it works** (`yield.ts`), so a full ball list or a long replay leaves half of the processor to the live match.
 - **On Render a ball comes every 2.3 s instead of 2.5 s**, for more distance to the 3 second limit on a slow processor.
+- **No build filter on Render.** Ignoring documents and tests looked useful, but a push whose last commit was documentation then skipped the code commits below it. A deploy without need costs a short pause; a missing one is hard to notice.

@@ -11,12 +11,6 @@ services:
     healthCheckPath: /api/health
     # Deploy a commit only after GitHub Actions has passed.
     autoDeployTrigger: checksPass
-    # Documents and tests do not change the app, so they must not restart the live match.
-    buildFilter:
-      ignoredPaths:
-        - docs/**
-        - e2e/**
-        - "*.md"
     envVars:
       - key: DATABASE_URL
         fromDatabase:
