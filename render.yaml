@@ -30,6 +30,10 @@ services:
       # The free database has 256 MB of memory, and every connection costs some.
       - key: DATABASE_POOL_MAX
         value: "6"
+      # A little faster than the usual 2500, so a slow moment on 0.1 CPU stays under the 3 seconds
+      # allowed between two balls.
+      - key: BALL_INTERVAL_MS
+        value: "2300"
       # Checked on the live server with /api/health/details, see docs/DEPLOY.md.
       - key: TRUST_PROXY_HOPS
         value: "1"
