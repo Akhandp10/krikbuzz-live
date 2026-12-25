@@ -78,7 +78,12 @@ test('balls are never truncated, even over many pages', async () => {
                        bowler, runs_bat, extras_runs, total_runs, score)
     select 'long', n, 1, 1, 1, 1, true, false, batter, non_striker, bowler, 0, 0, 0, score
     from balls, generate_series(1, 5000) n where match_id = 'falcons-comets' and seq = 1`);
+  const warnings: Error[] = [];
+  const onWarning = (w: Error) => warnings.push(w);
+  process.on('warning', onWarning);
   const { balls } = (await get('/api/matches/long/balls?since=0')).body;
+  process.off('warning', onWarning);
+  expect(warnings).toEqual([]); // e.g. listeners left behind while waiting for a slow reader
   expect(balls.map((b: Ball) => b.seq)).toEqual(range(1, 5000));
 });
 

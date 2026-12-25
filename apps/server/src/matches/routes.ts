@@ -1,4 +1,5 @@
-import { once } from 'node:events';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { SimulateInput, SinceParam } from '@krikbuzz/shared';
 import { Router } from 'express';
 import type { Guards } from '../auth/middleware.js';
@@ -17,19 +18,24 @@ export function matchRoutes(db: Db, guards: Guards, onSimulationChange: () => vo
   // The answer must contain every ball, and the demo gains about 34,500 a day.
   // So it is streamed page by page: complete, but never all in memory at once.
   router.get('/:id/balls', async (req, res) => {
-    let cursor = parse(SinceParam.default(0), req.query.since);
+    const since = parse(SinceParam.default(0), req.query.since);
     const { id } = await getMatch(db, req.params.id);
-    let page = await readBallsAfter(db, id, cursor);
-    res.type('json').write('{"balls":[');
-    let separator = '';
-    while (page.length > 0 && !res.destroyed) {
-      const chunk = separator + page.map((ball) => JSON.stringify(ball)).join(',');
-      separator = ',';
-      if (!res.write(chunk)) await Promise.race([once(res, 'drain'), once(res, 'close')]);
-      cursor = page.at(-1)!.seq;
-      page = await readBallsAfter(db, id, cursor);
+    // Read before the first byte goes out, so a database error can still be a clean 500.
+    const first = await readBallsAfter(db, id, since);
+    async function* body() {
+      yield '{"balls":[';
+      for (let page = first; page.length > 0; page = await readBallsAfter(db, id, page.at(-1)!.seq)) {
+        yield (page === first ? '' : ',') + page.map((ball) => JSON.stringify(ball)).join(',');
+      }
+      yield ']}';
     }
-    res.end(']}');
+    try {
+      // pipeline waits for slow readers, and breaks the connection if a later page fails.
+      await pipeline(Readable.from(body()), res.type('json'));
+    } catch (err) {
+      const readerLeft = (err as NodeJS.ErrnoException).code === 'ERR_STREAM_PREMATURE_CLOSE';
+      if (!readerLeft) throw err;
+    }
   });
 
   router.post('/:id/simulate', guards.requireAdmin, async (req, res) => {
