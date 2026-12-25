@@ -248,9 +248,10 @@ function validate(state: MatchState, innings: Innings, d: Delivery): void {
 export function applyBall(previous: MatchState, d: Delivery): MatchState {
   validate(previous, currentInnings(previous), d);
 
-  // Work on a private copy, so the caller's state is never changed.
-  const state = structuredClone(previous);
-  const inn = currentInnings(state);
+  // Work on a private copy, so the caller's state is never changed. Only the innings
+  // in progress can change; teams and a finished innings are shared as they are.
+  const inn = structuredClone(currentInnings(previous));
+  const state: MatchState = { ...previous, innings: [...previous.innings.slice(0, -1), inn] };
 
   const legal = d.extrasType !== 'wide' && d.extrasType !== 'noball';
   const totalRuns = d.runsBat + d.extrasRuns;
