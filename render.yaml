@@ -34,9 +34,10 @@ services:
       # allowed between two balls.
       - key: BALL_INTERVAL_MS
         value: "2300"
-      # Checked on the live server with /api/health/details, see docs/DEPLOY.md.
+      # Measured on the live server: the visitor's address is the third from the right in
+      # X-Forwarded-For. See docs/DEPLOY.md.
       - key: TRUST_PROXY_HOPS
-        value: "1"
+        value: "3"
 
 databases:
   - name: krikbuzz-db
