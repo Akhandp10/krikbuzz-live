@@ -20,6 +20,7 @@ if (env.MIGRATE_ON_START) {
 }
 
 const bus = new InProcessBus();
+if (env.REDIS_URL) logger.warn('REDIS_URL is set but the Redis bus is not built yet; using the in-process bus');
 const simulator = new Simulator({
   db: database.db,
   bus,
@@ -27,9 +28,10 @@ const simulator = new Simulator({
   owner: randomUUID(),
   intervalMs: env.BALL_INTERVAL_MS,
   leaseTtlMs: env.LEASE_TTL_MS,
+  leaseRenewMs: env.LEASE_RENEW_MS,
 });
 const server = createServer(
-  createApp({ env, db: database.db, logger, onSimulationChange: () => simulator.poke() }),
+  createApp({ env, db: database.db, bus, logger, onSimulationChange: () => simulator.poke() }),
 );
 const hub = new Hub({ db: database.db, bus, logger });
 hub.attach(server);

@@ -22,7 +22,7 @@ function simulator(owner: string, options: Partial<SimulatorOptions> = {}) {
   const bus = new InProcessBus();
   const published: Ball[] = [];
   bus.subscribe((e) => e.kind === 'ball' && published.push(e.ball));
-  const sim = new Simulator({ db, bus, logger: silentLogger, owner, intervalMs: 10, leaseTtlMs: 600, ...options });
+  const sim = new Simulator({ db, bus, logger: silentLogger, owner, intervalMs: 10, leaseTtlMs: 600, leaseRenewMs: 150, ...options });
   return { sim, published };
 }
 const row = async (id: string) => (await db.select().from(matches).where(eq(matches.id, id)))[0]!;
@@ -125,6 +125,20 @@ test('after a crash the lease expires and another simulator takes over', async (
   await until('the match is taken over', () => b.published.length > 3);
   await b.sim.stop();
   await retire('crash');
+});
+
+test('a lease shorter than the ball interval is kept alive by its own timer', async () => {
+  await addMatch(db, 'slow');
+  const a = simulator('a', { intervalMs: 1500 });
+  const b = simulator('b', { intervalMs: 1500 });
+  a.sim.start();
+  await until('a holds the match', () => a.published.length === 1);
+  b.sim.start();
+  await until('two more balls are bowled', () => a.published.length + b.published.length >= 3);
+  await Promise.all([a.sim.stop(), b.sim.stop()]);
+  await retire('slow');
+  expect(b.published).toHaveLength(0);
+  expect(seqs(a.published)).toEqual([1, 2, 3]);
 });
 
 test('a simulator that lost its lease cannot write a ball', async () => {

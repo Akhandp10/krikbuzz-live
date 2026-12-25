@@ -14,6 +14,8 @@ export interface SimulatorOptions {
   owner: string;
   intervalMs: number;
   leaseTtlMs: number;
+  /** How often leases are renewed and free ones looked for. */
+  leaseRenewMs: number;
   rng?: Rng;
 }
 
@@ -57,15 +59,20 @@ export class Simulator {
       .where(eq(matches.leaseOwner, this.opts.owner));
   }
 
+  /**
+   * Renews our leases and picks up free ones, on a timer of its own. The lease can
+   * therefore be shorter than the wait between two balls, so a crashed process is
+   * replaced quickly. Renewing is not permission to write: every ball transaction
+   * checks the lease again under the row lock.
+   */
   private async claimForever(): Promise<void> {
-    const pollMs = Math.min(1000, this.opts.leaseTtlMs / 4);
     while (!this.abort.signal.aborted) {
       try {
         for (const id of await this.claim()) this.run(id);
       } catch (err) {
         this.opts.logger.error({ err }, 'claiming matches failed, will retry');
       }
-      await this.sleep(pollMs, true);
+      await this.sleep(this.opts.leaseRenewMs, true);
     }
   }
 

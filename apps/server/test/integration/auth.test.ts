@@ -4,6 +4,7 @@ import express from 'express';
 import { SignJWT, UnsecuredJWT } from 'jose';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { InProcessBus } from '../../src/realtime/bus.js';
 import { createGuards, currentUser } from '../../src/auth/middleware.js';
 import { createTokens } from '../../src/auth/tokens.js';
 import { users } from '../../src/db/schema.js';
@@ -23,7 +24,7 @@ const fan = (email: string) => ({ email, password: 'password1', name: 'Asha' });
 beforeAll(async () => {
   database = await createTestDb();
   await seed(database.db, env, silentLogger);
-  api = await listen(createApp({ env, db: database.db, logger: silentLogger }));
+  api = await listen(createApp({ env, db: database.db, bus: new InProcessBus(), logger: silentLogger }));
 
   const app = express();
   const guards = createGuards(database.db, tokens);
@@ -133,7 +134,7 @@ test('a role change applies to tokens that already exist', async () => {
 
 test('auth is rate limited per IP with Retry-After', async () => {
   const limited = await listen(
-    createApp({ env: testEnv({ AUTH_RATE_LIMIT_MAX: '2' }), db: database.db, logger: silentLogger }),
+    createApp({ env: testEnv({ AUTH_RATE_LIMIT_MAX: '2' }), db: database.db, bus: new InProcessBus(), logger: silentLogger }),
   );
   const attempt = () => call(limited.base, 'POST', '/api/auth/login', { email: 'x@y.co', password: 'z' });
   await attempt();

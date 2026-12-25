@@ -14,7 +14,7 @@ test('names the bad variable without printing its value', () => {
   expect(() => loadEnv({ ...valid, JWT_SECRET: 'short-secret' })).not.toThrow(/short-secret/);
 });
 
-test('rejects half an admin and a lease shorter than a ball', () => {
+test('rejects half an admin and a lease with no room for a late renewal', () => {
   expect(() => loadEnv({ ...valid, ADMIN_EMAIL: 'a@b.co' })).toThrow(/set together/);
-  expect(() => loadEnv({ ...valid, LEASE_TTL_MS: '2000' })).toThrow(/LEASE_TTL_MS/);
+  expect(() => loadEnv({ ...valid, LEASE_TTL_MS: '1000' })).toThrow(/LEASE_TTL_MS/);
 });

@@ -66,7 +66,7 @@ export function bowlNextBall(
         lastSeq: seq,
         status: finished ? 'completed' : 'live',
         simStatus: finished ? 'idle' : 'running',
-        // Every ball renews the lease, so a healthy simulator never loses it.
+        // The simulator also renews on a timer; doing it here costs nothing extra.
         leaseOwner: finished ? null : opts.owner,
         leaseExpiresAt: finished ? null : leaseUntil(opts.leaseTtlMs),
       })

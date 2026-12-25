@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { InProcessBus } from '../../src/realtime/bus.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { createTestDb, listen, silentLogger, testEnv, type TestDb } from './helpers.js';
 
@@ -10,7 +11,7 @@ let close: () => Promise<unknown>;
 beforeAll(async () => {
   database = await createTestDb();
   ({ base, close } = await listen(
-    createApp({ env: testEnv(), db: database.db, logger: silentLogger }),
+    createApp({ env: testEnv({ REDIS_URL: 'redis://localhost:1' }), db: database.db, bus: new InProcessBus(), logger: silentLogger }),
   ));
 });
 afterAll(async () => {
@@ -24,7 +25,7 @@ test('health is exactly { status: ok }', async () => {
   expect(await res.json()).toEqual({ status: 'ok' });
 });
 
-test('details report the database', async () => {
+test('details report the database and the bus really in use, whatever REDIS_URL says', async () => {
   const body = await (await fetch(`${base}/api/health/details`)).json();
   expect(body).toMatchObject({ database: 'ok', bus: 'in-process', serverTime: expect.any(Number) });
 });

@@ -2,6 +2,7 @@ import { Ball, MatchSummary } from '@krikbuzz/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { InProcessBus } from '../../src/realtime/bus.js';
 import { matches } from '../../src/db/schema.js';
 import { seed } from '../../src/db/seed.js';
 import { bowlNextBall } from '../../src/sim/bowl.js';
@@ -19,7 +20,7 @@ const simulate = (id: string, body?: unknown, token?: string) =>
 beforeAll(async () => {
   database = await createTestDb();
   await Promise.all([seed(database.db, env, silentLogger), seed(database.db, env, silentLogger)]);
-  api = await listen(createApp({ env, db: database.db, logger: silentLogger }));
+  api = await listen(createApp({ env, db: database.db, bus: new InProcessBus(), logger: silentLogger }));
   const login = await call(api.base, 'POST', '/api/auth/login', {
     email: 'admin@example.com',
     password: 'admin-password',

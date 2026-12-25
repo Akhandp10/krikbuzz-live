@@ -11,17 +11,19 @@ import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { errorHandler, notFound } from './http/errors.js';
 import type { Logger } from './logger.js';
+import type { Bus } from './realtime/bus.js';
 import { matchRoutes } from './matches/routes.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
+  bus: Pick<Bus, 'kind'>;
   logger: Logger;
   /** Called after an admin starts, pauses or resumes a match. */
   onSimulationChange?: () => void;
 }
 
-export function createApp({ env, db, logger, onSimulationChange = () => {} }: AppDeps): Express {
+export function createApp({ env, db, bus, logger, onSimulationChange = () => {} }: AppDeps): Express {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
@@ -58,7 +60,7 @@ export function createApp({ env, db, logger, onSimulationChange = () => {} }: Ap
     res.json({
       status: database === 'ok' ? 'ok' : 'degraded',
       database,
-      bus: env.REDIS_URL ? 'redis' : 'in-process',
+      bus: bus.kind,
       uptimeSeconds: Math.round(process.uptime()),
       memoryMb: Math.round(process.memoryUsage().rss / 1048576),
       // The load test uses this to correct for clock differences.

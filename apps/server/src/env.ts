@@ -21,15 +21,16 @@ const EnvSchema = z
     AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).default(300),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     BALL_INTERVAL_MS: z.coerce.number().int().min(10).default(2500),
-    LEASE_TTL_MS: z.coerce.number().int().min(500).default(6000),
+    LEASE_TTL_MS: z.coerce.number().int().min(500).default(1800),
+    LEASE_RENEW_MS: z.coerce.number().int().min(50).default(500),
   })
   .refine((e) => Boolean(e.ADMIN_EMAIL) === Boolean(e.ADMIN_PASSWORD), {
     message: 'ADMIN_EMAIL and ADMIN_PASSWORD must be set together',
     path: ['ADMIN_EMAIL'],
   })
-  .refine((e) => e.LEASE_TTL_MS > e.BALL_INTERVAL_MS, {
-    // The lease is renewed by every ball, so it must outlive the wait between two balls.
-    message: 'must be longer than BALL_INTERVAL_MS',
+  .refine((e) => e.LEASE_TTL_MS >= 3 * e.LEASE_RENEW_MS, {
+    // One slow or failed renewal must not cost a healthy simulator its lease.
+    message: 'must be at least three times LEASE_RENEW_MS',
     path: ['LEASE_TTL_MS'],
   });
 
