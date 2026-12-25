@@ -28,3 +28,7 @@ Each entry: what we chose and why.
 - **Fans with equal points, correct picks and time share a rank.** Everyone scored by the same over has the same time.
 - **The leaderboard also lists fans still waiting for their first over**, with 0 points. The REST endpoint returns the best 100, the broadcast the best 10.
 - **Only the visible panel is mounted in the web client**, so a phone watching the feed does not reload the scorecard on every ball.
+- **Every chat attempt counts towards the rate limit**, including blocked and invalid ones. Refused (429) attempts do not, or an impatient fan would lock themselves out for good.
+- **The word filter is narrow on purpose.** Some words count only as whole words ("Harshit" and "Gandhi" contain swear words), and "chhakka" is never blocked because it means a six. The LLM layer handles context.
+- **If all rechecks fail, the message stays.** It has already passed the word filter.
+- **LLM budgets are ours, not the provider's.** We stop before the limit, and keep 40% of it for people who are waiting (chat, questions) so commentary cannot use it up.

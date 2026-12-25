@@ -1,8 +1,8 @@
 # Architecture
 
 Krikbuzz Live is one Node service and one Postgres database. The service serves the web client, the
-REST API and the WebSocket on the same origin. Built so far: phases 1 to 7 of `docs/BRIEF.md`
-(live feed, scorecard, accounts, predictions, leaderboard). This file describes only what exists.
+REST API and the WebSocket on the same origin. Built so far: phases 1 to 8 of `docs/BRIEF.md`
+(live feed, scorecard, accounts, predictions, leaderboard, chat). This file describes only what exists.
 
 ```mermaid
 flowchart LR
@@ -37,6 +37,8 @@ flowchart LR
 | `apps/server/src/realtime/room.ts` | Ordered, gap-free ball log of one match |
 | `apps/server/src/realtime/hub.ts` | Clients: replay, live fan-out, slow and dead sockets |
 | `apps/server/src/predictions/` | Placing, scoring and ranking predictions |
+| `apps/server/src/chat/` | Word filter, LLM moderation, saving and broadcasting messages |
+| `apps/server/src/llm/` | One interface for all LLM providers: budget, fallback, deadline, schema check |
 | `apps/server/src/auth/` | Signup, login, tokens, role guards |
 | `apps/web/src/live/feed.ts` | The client side of the realtime protocol |
 
@@ -77,6 +79,17 @@ The primary key `(match_id, seq)` makes a doubled ball impossible even if everyt
   lock, so an over cannot start between the check and the save.
 - A unique index on fan, match, run, innings and over allows one prediction each. Code does not decide that.
 - The over's last ball settles it in its own transaction: 10, 3 or 0 points, or `void` for overs never bowled.
+
+## Chat
+
+1. The rate limit (5 in any 10 seconds per fan) counts a message when it arrives, before any slow check.
+2. A word filter answers at once. It undoes disguises such as `f u c k`, `sh1t` or `chuuutiya` in English,
+   Hinglish and Hindi, and is kept narrow so that "he killed that ball" passes.
+3. An LLM judges what is left, for 1.2 seconds at most. The message is sent as JSON data, never as instructions.
+4. If the LLM does not answer, a message that passed the filter is posted and rechecked in the background.
+   If it turns out abusive, `chat_removed` takes it off every screen.
+
+Blocked messages get 422 and are never stored. The client renders messages as plain text.
 
 ## Security
 
