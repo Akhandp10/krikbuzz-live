@@ -1,11 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Ball } from '@krikbuzz/shared';
 import pg from 'pg';
 import { inject } from 'vitest';
-import { openDatabase, type Database } from '../../src/db/client.js';
+import { openDatabase, type Database, type Db } from '../../src/db/client.js';
+import { matches } from '../../src/db/schema.js';
+import { COMETS, METEORS } from '../../src/db/seed-data.js';
 import { loadEnv, type Env } from '../../src/env.js';
 import { createLogger } from '../../src/logger.js';
+import { readBallsAfter } from '../../src/matches/balls.js';
 
 export const silentLogger = createLogger({ LOG_LEVEL: 'silent' });
 
@@ -73,4 +77,37 @@ export async function call(base: string, method: string, path: string, body?: un
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests assert the shape themselves
   return { status: res.status, headers: res.headers, body: (await res.json()) as any };
+}
+
+/** A small looping match by default: 1-over innings, so a few dozen balls cover several runs. */
+export async function addMatch(db: Db, id: string, values: Partial<typeof matches.$inferInsert> = {}) {
+  await db.insert(matches).values({
+    id,
+    title: id,
+    teams: [COMETS, METEORS],
+    status: 'live',
+    oversPerInnings: 1,
+    simStatus: 'running',
+    loops: true,
+    ...values,
+  });
+}
+
+export async function allBalls(db: Db, matchId: string): Promise<Ball[]> {
+  const all: Ball[] = [];
+  for (;;) {
+    const page = await readBallsAfter(db, matchId, all.at(-1)?.seq ?? 0);
+    if (page.length === 0) return all;
+    all.push(...page);
+  }
+}
+
+export const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+export async function until(what: string, check: () => boolean | Promise<boolean>, ms = 10_000) {
+  const deadline = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting until ${what}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
 }

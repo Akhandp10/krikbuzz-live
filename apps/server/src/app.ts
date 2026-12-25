@@ -4,20 +4,24 @@ import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import { createGuards } from './auth/middleware.js';
 import { authRoutes } from './auth/routes.js';
 import { createTokens } from './auth/tokens.js';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { errorHandler, notFound } from './http/errors.js';
 import type { Logger } from './logger.js';
+import { matchRoutes } from './matches/routes.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
   logger: Logger;
+  /** Called after an admin starts, pauses or resumes a match. */
+  onSimulationChange?: () => void;
 }
 
-export function createApp({ env, db, logger }: AppDeps): Express {
+export function createApp({ env, db, logger, onSimulationChange = () => {} }: AppDeps): Express {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
@@ -63,6 +67,7 @@ export function createApp({ env, db, logger }: AppDeps): Express {
   });
   const tokens = createTokens(env.JWT_SECRET);
   api.use('/auth', authRoutes(db, tokens, env));
+  api.use('/matches', matchRoutes(db, createGuards(db, tokens), onSimulationChange));
   api.use(notFound);
   app.use('/api', api);
 

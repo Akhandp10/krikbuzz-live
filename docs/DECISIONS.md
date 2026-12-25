@@ -11,3 +11,8 @@ Each entry: what we chose and why.
 - **A no-ball is worth exactly one extra**; byes run off a no-ball are not modelled.
 - **After a run-out the new batter takes the dismissed batter's place** once completed runs are counted. We do not model batters crossing mid-run.
 - **"A fifth of the overs" is rounded up**, so 7-over innings are still possible with five bowlers.
+- **Lease expiry uses the Postgres clock only** (`clock_timestamp()`), so clock differences between instances do not matter. The lease lasts 6 s and every ball renews it. A graceful stop releases it at once; after a hard crash the feed pauses for up to about 7 s until another process takes over.
+- **A new run starts lazily, inside the transaction of its first ball.** The final score stays visible for one ball interval and there is still no longer pause.
+- **The simulator uses `Math.random`, not a per-match seed, in production.** This repository is readable, so a known seed would let someone predict every over. Tests inject a seeded generator.
+- **Starting a completed match plays a new run** of it instead of returning an error; `seq` carries on.
+- **`GET /balls` is streamed in pages of 500** so it can return every ball without holding them all in memory.

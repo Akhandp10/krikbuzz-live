@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { openDatabase } from './db/client.js';
@@ -5,6 +6,8 @@ import { runMigrations } from './db/migrate.js';
 import { seed } from './db/seed.js';
 import { loadEnv } from './env.js';
 import { createLogger } from './logger.js';
+import { InProcessBus } from './realtime/bus.js';
+import { Simulator } from './sim/simulator.js';
 
 const env = loadEnv();
 const logger = createLogger(env);
@@ -15,8 +18,20 @@ if (env.MIGRATE_ON_START) {
   await seed(database.db, env, logger);
 }
 
-const server = createServer(createApp({ env, db: database.db, logger }));
+const bus = new InProcessBus();
+const simulator = new Simulator({
+  db: database.db,
+  bus,
+  logger,
+  owner: randomUUID(),
+  intervalMs: env.BALL_INTERVAL_MS,
+  leaseTtlMs: env.LEASE_TTL_MS,
+});
+const server = createServer(
+  createApp({ env, db: database.db, logger, onSimulationChange: () => simulator.poke() }),
+);
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'listening'));
+simulator.start();
 
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {
@@ -24,6 +39,8 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   logger.info({ signal }, 'shutting down');
   setTimeout(() => process.exit(1), 10_000).unref();
+  // Release the lease first, so another instance can carry on without waiting for it to expire.
+  await simulator.stop();
   await new Promise((done) => server.close(done));
   await database.close();
 }
