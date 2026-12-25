@@ -30,7 +30,7 @@ export function AdminPanel({ matchId, match }: { matchId: string; match: Pick<Ma
   return (
     <section aria-labelledby="admin-title" className="mx-4 mb-3 rounded-lg border border-line bg-card px-3 py-2 lg:mx-0">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="admin-title" className="mr-auto font-semibold">
+        <h2 id="admin-title" className="mr-auto w-full font-semibold sm:w-auto">
           Simulator
         </h2>
         {demo ? (
@@ -42,7 +42,7 @@ export function AdminPanel({ matchId, match }: { matchId: string; match: Pick<Ma
               type="button"
               disabled={control.isPending}
               onClick={() => run(action)}
-              className="min-h-11 cursor-pointer rounded-md border border-muted px-3 font-semibold disabled:opacity-60"
+              className="min-h-11 flex-1 cursor-pointer rounded-md border border-muted px-3 font-semibold disabled:opacity-60 sm:flex-none"
             >
               {label}
             </button>
