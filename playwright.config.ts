@@ -8,9 +8,11 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: 'list',
   projects: [
-    { name: 'fans', testIgnore: 'admin.spec.ts' },
+    { name: 'chromium', testIgnore: 'admin.spec.ts' },
+    // The engine of Safari, also on iPhones. It once showed a blank page while Chrome was fine.
+    { name: 'webkit', testIgnore: 'admin.spec.ts', use: { browserName: 'webkit' } },
     // Starts the match that other tests expect to be "not started", so it goes last.
-    { name: 'admin', testMatch: 'admin.spec.ts', dependencies: ['fans'] },
+    { name: 'admin', testMatch: 'admin.spec.ts', dependencies: ['chromium', 'webkit'] },
   ],
   use: {
     ...devices['Desktop Chrome'],

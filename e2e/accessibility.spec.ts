@@ -40,13 +40,15 @@ test('every control is at least 44 px high', async ({ page }) => {
   }
 });
 
-test('keyboard only: reach a tab, predict, and return to the button after Escape', async ({ page }) => {
+test('keyboard only: reach a tab, predict, and return to the button after Escape', async ({ page, browserName }) => {
+  // Safari's Tab skips buttons unless the user changes a setting. Option+Tab always reaches them.
+  const tabKey = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.goto('/');
   await expect(page.getByTestId('live-status')).toHaveText('Live');
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
   const tabUntil = async (matches: RegExp) => {
     for (let i = 0; i < 40; i++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(tabKey);
       if (matches.test(await focused())) return;
     }
     throw new Error(`Tab never reached ${matches}`);
