@@ -25,6 +25,7 @@
     "test:crash": "tsx scripts/crash.ts",
     "test:contract": "tsx scripts/contract.ts",
     "test:e2e": "playwright test",
+    "test:ai": "tsx --env-file=.env scripts/ai-check.ts",
     "test:load": "tsx scripts/load.ts"
   },
   "devDependencies": {
