@@ -59,8 +59,9 @@ export function createApp(deps: AppDeps): Express {
         directives: {
           // ws/wss spelled out because older Safari does not count them as 'self'.
           connectSrc: ["'self'", 'ws:', 'wss:'],
-          // Would rewrite http://localhost assets to https outside production.
-          upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
+          // Helmet's default would load our own scripts over https even when the page was opened
+          // over http, for example by IP address: a blank page. All our assets are relative anyway.
+          upgradeInsecureRequests: null,
         },
       },
     }),

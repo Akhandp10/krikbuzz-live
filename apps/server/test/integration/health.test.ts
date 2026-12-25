@@ -11,7 +11,7 @@ let close: () => Promise<unknown>;
 beforeAll(async () => {
   database = await createTestDb();
   ({ base, close } = await listen(
-    createApp({ env: testEnv({ REDIS_URL: 'redis://localhost:1' }), db: database.db, bus: new InProcessBus(), logger: silentLogger }),
+    createApp({ env: testEnv({ NODE_ENV: 'production', REDIS_URL: 'redis://localhost:1' }), db: database.db, bus: new InProcessBus(), logger: silentLogger }),
   ));
 });
 afterAll(async () => {
@@ -46,4 +46,11 @@ test('unknown endpoints and broken JSON use the error shape without a stack trac
 
 test('migrations can run concurrently and repeatedly', async () => {
   await Promise.all([runMigrations(database.db), runMigrations(database.db)]);
+});
+
+test('the security policy is strict, but does not break the site when it is opened over plain http', async () => {
+  const policy = (await fetch(`${base}/api/health`)).headers.get('content-security-policy')!;
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toContain("script-src 'self'");
+  expect(policy).not.toContain('upgrade-insecure-requests');
 });
