@@ -31,7 +31,7 @@ export const ballToRow = (b: Ball): typeof balls.$inferInsert => ({
   createdAt: new Date(b.ts),
 });
 
-const rowToBall = (r: typeof balls.$inferSelect): Ball => ({
+export const rowToBall = (r: typeof balls.$inferSelect): Ball => ({
   seq: r.seq,
   matchId: r.matchId,
   runNo: r.runNo,

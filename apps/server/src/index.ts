@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { CommentaryService } from './ai/commentary.js';
+import { announceSummary } from './ai/summary.js';
 import { createApp } from './app.js';
 import { ChatService } from './chat/service.js';
 import { openDatabase } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { seed } from './db/seed.js';
 import { loadEnv } from './env.js';
-import { noLlm } from './llm/client.js';
-import type { Llm } from './llm/types.js';
+import { llmFromEnv } from './llm/from-env.js';
 import { createLogger } from './logger.js';
 import { announceLeaderboard } from './predictions/service.js';
 import { InProcessBus } from './realtime/bus.js';
@@ -25,24 +26,32 @@ if (env.MIGRATE_ON_START) {
 
 const bus = new InProcessBus();
 if (env.REDIS_URL) logger.warn('REDIS_URL is set but the Redis bus is not built yet; using the in-process bus');
+const { llm, names: llmNames } = llmFromEnv(env, logger);
+const { db } = database;
+const hub = new Hub({ db, bus, logger });
+const chat = new ChatService({ db, bus, llm, logger });
+const commentary = new CommentaryService({ db, bus, llm, logger, viewers: (id) => hub.viewers(id) });
 const simulator = new Simulator({
-  db: database.db,
+  db,
   bus,
   logger,
   owner: randomUUID(),
   intervalMs: env.BALL_INTERVAL_MS,
   leaseTtlMs: env.LEASE_TTL_MS,
   leaseRenewMs: env.LEASE_RENEW_MS,
-  afterBall: ({ ball, facts }) => {
-    if (facts.overEnded) void announceLeaderboard(database.db, bus, logger, ball.matchId);
+  // Everything slow starts here, after the ball is saved and sent. None of it is awaited.
+  afterBall: ({ ball, facts, state }) => {
+    const { matchId, runNo } = ball;
+    commentary.onBall(ball);
+    if (facts.overEnded) void announceLeaderboard(db, bus, logger, matchId);
+    if (facts.inningsEnded) {
+      void announceSummary({ db, bus, llm, logger }, { matchId, runNo, innings: facts.innings, state });
+    }
   },
 });
-const llm: Llm = noLlm; // Real providers arrive with phase 9.
-const chat = new ChatService({ db: database.db, bus, llm, logger });
 const server = createServer(
-  createApp({ env, db: database.db, bus, llm, chat, logger, onSimulationChange: () => simulator.poke() }),
+  createApp({ env, db, bus, llm, llmNames, chat, logger, onSimulationChange: () => simulator.poke() }),
 );
-const hub = new Hub({ db: database.db, bus, logger });
 hub.attach(server);
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'listening'));
 simulator.start();
@@ -57,6 +66,7 @@ async function shutdown(signal: string): Promise<void> {
   await simulator.stop();
   await hub.close();
   chat.close();
+  commentary.close();
   await new Promise((done) => server.close(done));
   await database.close();
 }

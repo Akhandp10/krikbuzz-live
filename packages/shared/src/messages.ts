@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { InningsSummary } from './ai.js';
 import { ChatEntry } from './chat.js';
 import { Ball, Score } from './match.js';
 import { BUCKETS, LeaderboardRow, Slot } from './predictions.js';
@@ -6,7 +7,6 @@ import { BUCKETS, LeaderboardRow, Slot } from './predictions.js';
 /**
  * Everything the server sends on /ws. Only `ball` has the top-level field `seq`,
  * so any client can treat "has seq" as "is a ball". Others use `ballSeq` or `latestSeq`.
- * Later phases add their own message types here.
  */
 export const BallMessage = Ball.extend({ type: z.literal('ball') });
 export type BallMessage = z.infer<typeof BallMessage>;
@@ -56,6 +56,17 @@ export const ChatMessage = ChatEntry.extend({ type: z.literal('chat'), matchId: 
 /** A message that a later check found abusive. Clients must take it off the screen. */
 export const ChatRemovedMessage = z.object({ type: z.literal('chat_removed'), matchId: z.string(), id: z.string() });
 
+/** The final commentary of a ball. The ball itself already carries a template line. */
+export const CommentaryMessage = z.object({
+  type: z.literal('commentary'),
+  matchId: z.string(),
+  ballSeq: z.number().int(),
+  text: z.string(),
+  source: z.enum(['ai', 'template']),
+});
+
+export const InningsSummaryMessage = InningsSummary.extend({ type: z.literal('innings_summary'), matchId: z.string() });
+
 export const ServerMessage = z.discriminatedUnion('type', [
   BallMessage,
   SnapshotMessage,
@@ -65,6 +76,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   LeaderboardMessage,
   ChatMessage,
   ChatRemovedMessage,
+  CommentaryMessage,
+  InningsSummaryMessage,
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
 /** Everything except balls. Balls have ordering rules, these do not. */

@@ -1,5 +1,6 @@
 import { createMatch, type Ball, type MatchState } from '@krikbuzz/shared';
 import { and, eq, lt, sql } from 'drizzle-orm';
+import { summaryTemplate } from '../ai/summary.js';
 import { upsertAdmin } from '../auth/service.js';
 import type { Env } from '../env.js';
 import type { Logger } from '../logger.js';
@@ -7,7 +8,7 @@ import { ballToRow } from '../matches/balls.js';
 import { advance } from '../sim/advance.js';
 import { seededRng } from '../sim/rng.js';
 import type { Db } from './client.js';
-import { balls, matches } from './schema.js';
+import { balls, inningsSummaries, matches } from './schema.js';
 import { COMETS, FALCONS, KITES, METEORS } from './seed-data.js';
 
 /** Safe to run on every boot: it only adds what is missing and never touches played balls. */
@@ -83,6 +84,10 @@ async function seedCompletedMatch(db: Db): Promise<void> {
       })
       .onConflictDoNothing() // Another instance may be seeding at the same moment.
       .returning({ id: matches.id });
-    if (inserted.length > 0) await tx.insert(balls).values(played.map(ballToRow));
+    if (inserted.length === 0) return;
+    await tx.insert(balls).values(played.map(ballToRow));
+    await tx
+      .insert(inningsSummaries)
+      .values(([1, 2] as const).map((innings) => ({ matchId: id, runNo: 1, innings, ...summaryTemplate(state, innings), source: 'template' as const })));
   });
 }

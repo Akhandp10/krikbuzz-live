@@ -8,10 +8,10 @@ import {
   type SimulateInput,
   type Team,
 } from '@krikbuzz/shared';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Db } from '../db/client.js';
-import { matches } from '../db/schema.js';
+import { inningsSummaries, matches } from '../db/schema.js';
 import { ApiError } from '../http/errors.js';
 
 type MatchRow = typeof matches.$inferSelect;
@@ -63,11 +63,23 @@ export async function matchDetails(db: Db, id: string) {
   const row = await getMatch(db, id);
   const { score, ...match } = summarize(row);
   const state = stateOf(row);
+  const summaries = await db
+    .select({
+      runNo: inningsSummaries.runNo,
+      innings: inningsSummaries.innings,
+      summary: inningsSummaries.summary,
+      highlights: sql<string[]>`${inningsSummaries.highlights}`,
+      source: inningsSummaries.source,
+    })
+    .from(inningsSummaries)
+    .where(and(eq(inningsSummaries.matchId, id), eq(inningsSummaries.runNo, row.currentRun)))
+    .orderBy(asc(inningsSummaries.innings));
   return {
     match,
     scoreboard: score,
     scorecard: state ? toScorecard(state) : [],
     predictionWindow: openSlots(positionOf(row)),
+    summaries,
     latestSeq: row.lastSeq,
   };
 }

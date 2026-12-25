@@ -39,6 +39,17 @@ export class Room {
   private recent: Entry[] = [];
   private queue: Promise<void>;
 
+  /**
+   * Puts later commentary into the stored ball, so replays include it. The entry is
+   * changed in place: clients still waiting for it hold the same object.
+   */
+  setCommentary(seq: number, text: string, source: 'ai' | 'template'): void {
+    const entry = this.recent[seq - (this.recent[0]?.seq ?? 0)];
+    if (entry?.seq !== seq) return;
+    const ball = JSON.parse(entry.data) as Ball;
+    if (ball.commentary !== text) entry.data = JSON.stringify({ ...ball, commentary: text, commentarySource: source });
+  }
+
   constructor(private readonly opts: RoomOptions) {
     this.ready = opts.readRecent(opts.recentSize).then((balls) => {
       this.recent = balls.map(toEntry);

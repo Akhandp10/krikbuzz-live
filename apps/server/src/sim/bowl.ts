@@ -9,8 +9,9 @@ import {
   type Team,
 } from '@krikbuzz/shared';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
+import { summaryTemplate } from '../ai/summary.js';
 import type { Db } from '../db/client.js';
-import { balls, matches } from '../db/schema.js';
+import { balls, inningsSummaries, matches } from '../db/schema.js';
 import { ballToRow } from '../matches/balls.js';
 import { settlePredictions } from '../predictions/scoring.js';
 import { advance } from './advance.js';
@@ -78,6 +79,12 @@ export function bowlNextBall(
 
     await tx.insert(balls).values(ballToRow(next.ball));
     await settlePredictions(tx, next.ball, facts);
+    if (facts.inningsEnded) {
+      const { innings } = facts;
+      await tx
+        .insert(inningsSummaries)
+        .values({ matchId: match.id, runNo, innings, ...summaryTemplate(next.state, innings), source: 'template' });
+    }
     await tx
       .update(matches)
       .set({

@@ -4,6 +4,8 @@ import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import { askRoutes } from './ai/ask/routes.js';
+import { AskService } from './ai/ask/service.js';
 import { createGuards } from './auth/middleware.js';
 import { authRoutes } from './auth/routes.js';
 import { createTokens } from './auth/tokens.js';
@@ -24,6 +26,8 @@ export interface AppDeps {
   db: Db;
   bus: Bus;
   llm?: Llm;
+  /** Shown in /api/health/details. */
+  llmNames?: string[];
   /** Built here by default; passed in when the caller needs to close it. */
   chat?: ChatService;
   logger: Logger;
@@ -71,6 +75,7 @@ export function createApp(deps: AppDeps): Express {
       status: database === 'ok' ? 'ok' : 'degraded',
       database,
       bus: bus.kind,
+      llm: deps.llmNames ?? [],
       uptimeSeconds: Math.round(process.uptime()),
       memoryMb: Math.round(process.memoryUsage().rss / 1048576),
       // The load test uses this to correct for clock differences.
@@ -83,6 +88,7 @@ export function createApp(deps: AppDeps): Express {
   api.use('/matches', matchRoutes(db, guards, onSimulationChange));
   api.use('/matches', predictionRoutes(db, guards));
   api.use('/matches', chatRoutes(db, guards, chat));
+  api.use('/matches', askRoutes(guards, new AskService(db, llm), env.ASK_RATE_LIMIT_PER_MINUTE));
   api.use(notFound);
   app.use('/api', api);
 
