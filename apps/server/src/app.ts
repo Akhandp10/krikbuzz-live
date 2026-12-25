@@ -4,6 +4,8 @@ import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import { authRoutes } from './auth/routes.js';
+import { createTokens } from './auth/tokens.js';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { errorHandler, notFound } from './http/errors.js';
@@ -59,6 +61,8 @@ export function createApp({ env, db, logger }: AppDeps): Express {
       serverTime: Date.now(),
     });
   });
+  const tokens = createTokens(env.JWT_SECRET);
+  api.use('/auth', authRoutes(db, tokens, env));
   api.use(notFound);
   app.use('/api', api);
 

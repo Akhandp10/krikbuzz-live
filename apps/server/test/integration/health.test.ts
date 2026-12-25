@@ -1,22 +1,20 @@
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { runMigrations } from '../../src/db/migrate.js';
-import { createTestDb, silentLogger, testEnv, type TestDb } from './helpers.js';
+import { createTestDb, listen, silentLogger, testEnv, type TestDb } from './helpers.js';
 
 let database: TestDb;
 let base: string;
-const server = createServer();
+let close: () => Promise<unknown>;
 
 beforeAll(async () => {
   database = await createTestDb();
-  server.on('request', createApp({ env: testEnv(), db: database.db, logger: silentLogger }));
-  await new Promise<void>((r) => server.listen(0, r));
-  base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  ({ base, close } = await listen(
+    createApp({ env: testEnv(), db: database.db, logger: silentLogger }),
+  ));
 });
 afterAll(async () => {
-  server.close();
+  await close();
   await database.close();
 });
 

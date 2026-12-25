@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { inject } from 'vitest';
 import { openDatabase, type Database } from '../../src/db/client.js';
@@ -45,4 +47,30 @@ export async function createTestDb(max = 10): Promise<TestDb> {
       await run(`drop database if exists ${name} with (force)`);
     },
   };
+}
+
+export async function listen(app: RequestListener) {
+  const server = createServer(app);
+  await new Promise<void>((ready) => server.listen(0, ready));
+  return {
+    server,
+    base: `http://localhost:${(server.address() as AddressInfo).port}`,
+    close: () => {
+      server.closeAllConnections();
+      return new Promise((done) => server.close(done));
+    },
+  };
+}
+
+export async function call(base: string, method: string, path: string, body?: unknown, token?: string) {
+  const res = await fetch(base + path, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests assert the shape themselves
+  return { status: res.status, headers: res.headers, body: (await res.json()) as any };
 }
