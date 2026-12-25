@@ -129,8 +129,10 @@ test('after a crash the lease expires and another simulator takes over', async (
 
 test('a lease shorter than the ball interval is kept alive by its own timer', async () => {
   await addMatch(db, 'slow');
-  const a = simulator('a', { intervalMs: 1500 });
-  const b = simulator('b', { intervalMs: 1500 });
+  // The production timings: a shorter lease could expire for real when the test machine stalls.
+  const timing = { intervalMs: 2500, leaseTtlMs: 1800, leaseRenewMs: 500 };
+  const a = simulator('a', timing);
+  const b = simulator('b', timing);
   a.sim.start();
   await until('a holds the match', () => a.published.length === 1);
   b.sim.start();
