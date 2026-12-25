@@ -87,7 +87,20 @@ You need Docker, and about 20 minutes. The site is offline during steps 2 to 7.
    loaded, it has created its own tables: suspend it, delete and recreate the database, and repeat step 6.
 8. Remove your IP address from the inbound rules again. The demo continues with the next `seq`.
 
-## Measured under these limits
+## Measured on the live link
+
+2026-12-26, from a laptop in India, app on Render's free plan in Singapore:
+
+| | |
+|---|---|
+| 50 clients, 120 s | 52 balls, 2,900 delivered (2,395 live), 129 random cuts, **0 missed, 0 repeated** |
+| Live ball, p50 / p95 / slowest | 86 / 224 / 402 ms (clock error at most 51 ms) |
+| Longest gap between balls | 2.3 s |
+| Memory | 92 to 108 MB of 512 MB |
+| A deploy while one fan was watching | Balls stayed at most 2.4 s apart and none was lost. The fan's old connection went silent and was cut, so they saw an 11 s pause before the missed balls arrived. The web client now checks a silent connection after 5 s |
+| Visitor addresses | `X-Forwarded-For` has three entries and the visitor is the third from the right, so `TRUST_PROXY_HOPS` is 3 |
+
+## Measured locally under these limits
 
 Local Docker on 2026-12-26: the app with 0.1 CPU and 512 MB, Postgres 17 with 0.1 CPU and 256 MB, and (except in the last two rows)
 the full database of 1.28 million balls. A tenth of this laptop's processor may be faster than a tenth of Render's, so the live

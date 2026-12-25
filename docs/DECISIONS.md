@@ -21,7 +21,7 @@ Each entry: what we chose and why.
 - **The hub checks Postgres when a watched match is silent for 3 s.** This finds a lost last ball, and keeps viewers supplied when two deploys overlap without Redis.
 - **Replays may use at most 4 database connections**, so a reconnect rush cannot starve the simulator.
 - **A first visit loads the last 60 balls**, not the whole history. After that the client accepts a ball only if it is `lastSeq + 1`, so reconnects, duplicates and gaps are all handled by one rule.
-- **The client checks a silent socket through REST** after 8 s, because browsers hide pings and a phone's socket can be dead while it looks open.
+- **The client checks a silent socket through REST** after 5 s, because browsers hide pings and a phone's socket can be dead while it looks open.
 - **While a reader is scrolled down the feed is frozen** and a button offers the new balls. This works in every browser, unlike CSS scroll anchoring.
 - **The contract test has groups.** The default runs all of section 3; `--only` runs some groups and prints what it left out.
 - **During the second innings, "innings 1" always means this run** and is locked. The next run's first over opens only once the result is known, for one ball interval, because the API contract has no field to name a run.

@@ -4,14 +4,16 @@ A real-time cricket match centre. The score reaches every fan in well under a se
 network catches up without missing a ball, and the match comes with AI commentary, over-by-over predictions,
 moderated chat and questions answered from the match's own data. Teams and players are fictional.
 
-**Live link:** `TODO: not deployed yet`
+**Live link:** https://krikbuzz-live-65rl.onrender.com (free hosting: if nobody has visited for 15 minutes, the first
+visit takes about a minute)
 
 | Live test | Result |
 |---|---|
-| Contract test against the live link | `TODO: not run yet` |
-| 50 clients for 120 s against the live link | `TODO: not run yet` |
+| Contract test against the live link | 15 of 16 pass. The last one, admin rights, still needs the admin login: `TODO` |
+| 50 clients for 120 s against the live link | Pass: 0 missed, 0 repeated, live balls p50 86 ms, p95 224 ms, slowest 402 ms |
+| Browser tests against the live link | 39 of 40 in Chromium and WebKit. One ran during the last over, when nothing can be predicted, and passed 8 of 8 afterwards |
 
-All results below are from local runs (one MacBook Air, server in Docker). They contain no real network.
+Run on 2026-12-26 from a laptop in India against Render's free plan in Singapore. All results further down are from local runs.
 
 ## How it works
 
