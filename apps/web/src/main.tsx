@@ -1,10 +1,31 @@
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-600.css';
+import './index.css';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './index.css';
+import { HttpError } from './api.js';
+import { App } from './App.js';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
 
-// Placeholder shell so the server has a build to serve. The real client is phase 6.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      // Asking again for something that does not exist will not help.
+      retry: (count, err) => count < 2 && !(err instanceof HttpError && err.status < 500),
+    },
+  },
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <main className="p-6 text-lg">Krikbuzz Live</main>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

@@ -23,10 +23,13 @@
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",
     "test:crash": "tsx scripts/crash.ts",
+    "test:contract": "tsx scripts/contract.ts",
+    "test:e2e": "playwright test",
     "test:load": "tsx scripts/load.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "concurrently": "^10.1.0",

@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['packages/shared/test/**/*.test.ts', 'apps/server/test/unit/**/*.test.ts'],
+          include: ['packages/shared/test/**/*.test.ts', 'apps/web/test/**/*.test.ts', 'apps/server/test/unit/**/*.test.ts'],
         },
       },
       {

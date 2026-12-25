@@ -1,0 +1,267 @@
+import { ServerMessage, type Ball, type Score } from '@krikbuzz/shared';
+import type { MatchDetails } from '../api.js';
+
+export type LiveStatus = 'connecting' | 'catching-up' | 'live' | 'reconnecting';
+
+export interface LiveSnapshot {
+  status: LiveStatus;
+  /** Newest last, contiguous. Older balls are trimmed. */
+  balls: Ball[];
+  score: Score | null;
+  lastSeq: number;
+  viewers: number | null;
+  /** Set only when there is nothing to show yet: the first load failed. */
+  failure: 'not-found' | 'unreachable' | null;
+}
+
+export interface FeedDeps {
+  getDetails(): Promise<MatchDetails>;
+  getBalls(since: number): Promise<Ball[]>;
+  openSocket(since: number): WebSocket;
+  random(): number;
+}
+
+/** Balls of history to load on the first visit: about ten overs. */
+const FIRST_LOAD = 60;
+const KEEP = 400;
+const BACKOFF_BASE_MS = 500;
+const BACKOFF_MAX_MS = 15_000;
+/** Balls come every 2.5 s. After this much silence we check whether the socket is really alive. */
+const SILENCE_MS = 8_000;
+
+/** "Equal jitter": at least half the delay, so retries spread out but never hammer the server. */
+export function backoffDelay(attempt: number, random: number): number {
+  const ceiling = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** attempt);
+  return ceiling / 2 + (ceiling / 2) * random;
+}
+
+/**
+ * Follows one match. Framework-free, so the reconnect logic can be tested alone.
+ *
+ * One rule covers reconnects, duplicates and gaps: a ball is accepted only if
+ * its seq is lastSeq + 1. Older ones are ignored; a newer one means we missed
+ * something, which is fetched over REST. On reconnect we ask for `since=lastSeq`.
+ */
+export class LiveFeed {
+  private snapshot: LiveSnapshot = {
+    status: 'connecting',
+    balls: [],
+    score: null,
+    lastSeq: 0,
+    viewers: null,
+    failure: null,
+  };
+  private readonly listeners = new Set<() => void>();
+  private socket: WebSocket | null = null;
+  private stopped = true;
+  private loaded = false;
+  private attempt = 0;
+  /** While catching up: the seq that makes us live. */
+  private target = 0;
+  private filling = false;
+  private early: Ball[] = [];
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private silenceTimer: ReturnType<typeof setTimeout> | undefined;
+  private notifyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly deps: FeedDeps) {}
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  readonly getSnapshot = (): LiveSnapshot => this.snapshot;
+
+  start(): void {
+    if (!this.stopped) return;
+    this.stopped = false;
+    void this.connect();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.silenceTimer);
+    clearTimeout(this.notifyTimer);
+    this.dropSocket();
+  }
+
+  /** Call when the tab becomes visible or the network returns: do not wait for the backoff. */
+  wake(): void {
+    if (this.stopped) return;
+    if (this.socket) void this.checkAlive(this.socket);
+    else {
+      this.attempt = 0;
+      clearTimeout(this.retryTimer);
+      void this.connect();
+    }
+  }
+
+  /** The browser says the network is gone. It will not always close the socket itself. */
+  networkLost(): void {
+    if (this.socket) this.reconnectLater(this.socket);
+  }
+
+  private connecting = false;
+
+  private async connect(): Promise<void> {
+    if (this.connecting || this.socket || this.stopped) return;
+    this.connecting = true;
+    try {
+      if (!this.loaded) {
+        const details = await this.deps.getDetails();
+        // A new viewer wants the recent overs, not every ball since the demo began.
+        this.set({
+          lastSeq: Math.max(0, details.latestSeq - FIRST_LOAD),
+          score: details.scoreboard,
+          failure: null,
+        });
+        this.target = details.latestSeq;
+        this.loaded = true;
+      }
+      // stop() may have been called during the await above.
+      if (!this.stopped) this.open();
+    } catch (err) {
+      if (this.stopped) return;
+      if ((err as { status?: number }).status === 404) this.set({ failure: 'not-found' });
+      else {
+        this.set({ failure: 'unreachable' });
+        this.retryLater();
+      }
+    } finally {
+      this.connecting = false;
+    }
+  }
+
+  private open(): void {
+    const socket = this.deps.openSocket(this.snapshot.lastSeq);
+    this.socket = socket;
+    socket.onopen = () => {
+      if (this.socket !== socket) return;
+      this.set({ status: 'catching-up' });
+      this.expectMessages(socket);
+      void this.findTarget(socket);
+    };
+    socket.onmessage = (event: MessageEvent) => {
+      if (this.socket !== socket) return;
+      this.expectMessages(socket);
+      this.receive(event.data as string);
+    };
+    socket.onclose = () => this.reconnectLater(socket);
+  }
+
+  /** Learns how far behind we are, to tell "Catching up" from "Live". */
+  private async findTarget(socket: WebSocket): Promise<void> {
+    try {
+      this.target = (await this.deps.getDetails()).latestSeq;
+    } catch {
+      this.target = this.snapshot.lastSeq; // Only the label depends on it.
+    }
+    if (this.socket === socket) this.settle();
+  }
+
+  private settle(): void {
+    if (this.snapshot.status !== 'catching-up' || this.snapshot.lastSeq < this.target) return;
+    this.attempt = 0;
+    this.set({ status: 'live' });
+  }
+
+  private receive(data: string): void {
+    let json: unknown;
+    try {
+      json = JSON.parse(data);
+    } catch {
+      return;
+    }
+    // Unknown types are ignored, so an open tab survives a deploy that adds one.
+    const parsed = ServerMessage.safeParse(json);
+    if (!parsed.success) return;
+    const message = parsed.data;
+    if (message.type === 'ball') this.accept([message]);
+    else if (message.type === 'presence') this.set({ viewers: message.viewers });
+  }
+
+  private accept(incoming: Ball[]): void {
+    const balls = [...this.snapshot.balls];
+    let { lastSeq, score } = this.snapshot;
+    for (const ball of incoming) {
+      if (ball.seq <= lastSeq) continue;
+      if (ball.seq > lastSeq + 1) {
+        this.early.push(ball);
+        continue;
+      }
+      balls.push(ball);
+      lastSeq = ball.seq;
+      score = ball.score;
+    }
+    this.set({ balls: balls.slice(-KEEP), lastSeq, score });
+    this.settle();
+    if (this.early.length > 0) void this.fillGap();
+  }
+
+  private async fillGap(): Promise<void> {
+    if (this.filling) return;
+    this.filling = true;
+    const socket = this.socket;
+    try {
+      const missing = await this.deps.getBalls(this.snapshot.lastSeq);
+      const early = this.early.splice(0).sort((a, b) => a.seq - b.seq);
+      this.filling = false;
+      if (!this.stopped) this.accept([...missing, ...early]);
+    } catch {
+      // A fresh socket replays from lastSeq, which repairs the gap too.
+      this.early = [];
+      if (socket) this.reconnectLater(socket);
+    } finally {
+      this.filling = false;
+    }
+  }
+
+  private reconnectLater(socket: WebSocket): void {
+    if (this.socket !== socket || this.stopped) return;
+    this.dropSocket();
+    this.set({ status: 'reconnecting' });
+    this.retryLater();
+  }
+
+  private retryLater(): void {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => void this.connect(), backoffDelay(this.attempt, this.deps.random()));
+    this.attempt += 1;
+  }
+
+  private dropSocket(): void {
+    const socket = this.socket;
+    this.socket = null;
+    clearTimeout(this.silenceTimer);
+    socket?.close();
+  }
+
+  private expectMessages(socket: WebSocket): void {
+    clearTimeout(this.silenceTimer);
+    this.silenceTimer = setTimeout(() => void this.checkAlive(socket), SILENCE_MS);
+  }
+
+  /**
+   * After a phone sleeps or changes network, a socket can look open and be dead.
+   * Browsers do not expose pings, so ask REST whether we should have heard more.
+   * A paused or finished match is silent too, and that is fine.
+   */
+  private async checkAlive(socket: WebSocket): Promise<void> {
+    const before = this.snapshot.lastSeq;
+    const latest = await this.deps.getDetails().then((d) => d.latestSeq, () => Infinity);
+    if (this.socket !== socket || this.stopped) return;
+    const heardNothing = this.snapshot.lastSeq === before;
+    if (heardNothing && latest > before) this.reconnectLater(socket);
+    else this.expectMessages(socket);
+  }
+
+  private set(change: Partial<LiveSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...change };
+    // A replay can deliver hundreds of balls at once. Render once per batch, not per ball.
+    this.notifyTimer ??= setTimeout(() => {
+      this.notifyTimer = undefined;
+      this.listeners.forEach((l) => l());
+    }, 16);
+  }
+}

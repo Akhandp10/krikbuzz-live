@@ -1,1 +1,85 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-score: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-board: var(--board);
+  --color-board-ink: #f6f3ff;
+  --color-board-muted: #bfb6de;
+  --color-marigold: #ffb52e;
+  --color-marigold-ink: #2a1a00;
+  --color-four: #0b6f6a;
+  --color-wicket: #bd2138;
+  --animate-pop: pop 320ms ease-out;
+  @keyframes pop {
+    40% {
+      transform: scale(1.12);
+    }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+  --page: #eceaf3;
+  --card: #fbfaff;
+  --ink: #1d1733;
+  --muted: #5b5475;
+  --line: #d3cde3;
+  --board: #211a3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #120e22;
+    --card: #1c1633;
+    --ink: #efebff;
+    --muted: #aaa2c9;
+    --line: #372e59;
+    --board: #2a2052;
+  }
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
+}
+
+/* The stitching of a cricket ball: two rows of slanted threads along a seam. */
+.seam {
+  height: 9px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+    repeating-linear-gradient(115deg, currentColor 0 1.5px, transparent 1.5px 8px) top / 100% 4px no-repeat,
+    repeating-linear-gradient(65deg, currentColor 0 1.5px, transparent 1.5px 8px) bottom / 100% 4px no-repeat;
+}
+.hexagon {
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+.skeleton {
+  border-radius: 6px;
+  background: var(--line);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
