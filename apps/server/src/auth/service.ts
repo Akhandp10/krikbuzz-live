@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { users } from '../db/schema.js';
+import { rightOfWay } from '../right-of-way.js';
 import { Semaphore } from '../semaphore.js';
 import { ApiError } from '../http/errors.js';
 
@@ -16,8 +17,9 @@ const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
  */
 const oneAtATime = new Semaphore(1);
 
-export const hashPassword = (password: string) => oneAtATime.run(() => hash(password, ARGON));
-const verifyPassword = (stored: string, password: string) => oneAtATime.run(() => verify(stored, password));
+export const hashPassword = (password: string) => oneAtATime.run(() => rightOfWay.run('hash', () => hash(password, ARGON)));
+const verifyPassword = (stored: string, password: string) => 
+  oneAtATime.run(() => rightOfWay.run('hash', () => verify(stored, password)));
 
 // Checked when the email is unknown, so response time does not reveal which emails exist.
 const dummyHash = hashPassword('no-such-user');

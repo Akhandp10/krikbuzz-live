@@ -5,7 +5,7 @@ import { Router } from 'express';
 import type { Guards } from '../auth/middleware.js';
 import type { Db } from '../db/client.js';
 import { parse } from '../http/errors.js';
-import { restAfter } from '../yield.js';
+import { rightOfWay } from '../right-of-way.js';
 import { BALL_PAGE, readBallsAfter } from './balls.js';
 import { controlSimulation, getMatch, listMatches, matchDetails } from './service.js';
 
@@ -25,12 +25,14 @@ export function matchRoutes(db: Db, guards: Guards, onSimulationChange: () => vo
     const first = await readBallsAfter(db, id, since);
     async function* body() {
       yield '{"balls":[';
-      let startedAt = performance.now();
-      for (let page = first; page.length > 0; page = await readBallsAfter(db, id, page.at(-1)!.seq)) {
-        yield (page === first ? '' : ',') + page.map((ball) => JSON.stringify(ball)).join(',');
-        if (page.length < BALL_PAGE) break; // That was the end.
-        await restAfter(startedAt);
-        startedAt = performance.now();
+      yield first.map((ball) => JSON.stringify(ball)).join(',');
+      // A short page was the last one.
+      for (let last = first; last.length === BALL_PAGE; ) {
+        const next = await rightOfWay.run('page', async () => {
+          last = await readBallsAfter(db, id, last.at(-1)!.seq);
+          return last.map((ball) => `,${JSON.stringify(ball)}`).join('');
+        });
+        yield next;
       }
       yield ']}';
     }

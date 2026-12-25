@@ -48,6 +48,6 @@ Each entry: what we chose and why.
 - **Failed queries are logged without their values**, which can be emails, password hashes or chat texts.
 - **Moving the database loads rows in batches into tables that already have their indexes.** The usual way, building the indexes at the end, ran a 256 MB Postgres out of memory.
 - **The server is bundled into one file and runs with one garbage collection thread.** Found by profiling with 0.1 CPU: start time fell from 27 to 9 s, and the ball list became about twice as fast.
-- **Heavy work rests as long as it works** (`yield.ts`), so a full ball list or a long replay leaves half of the processor to the live match.
+- **The match has right of way over heavy work** (`right-of-way.ts`). A password hash or a page of a long ball list does not start while a ball is being bowled or just before one is due. Found on the live server: with a tenth of a CPU, a burst of signups had delayed two balls to 3.7 and 3.8 s.
 - **On Render a ball comes every 2.3 s instead of 2.5 s**, for more distance to the 3 second limit on a slow processor.
 - **No build filter on Render.** Ignoring documents and tests looked useful, but a push whose last commit was documentation then skipped the code commits below it. A deploy without need costs a short pause; a missing one is hard to notice.

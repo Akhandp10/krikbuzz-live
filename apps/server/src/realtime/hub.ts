@@ -9,7 +9,7 @@ import type { Logger } from '../logger.js';
 import { BALL_PAGE, readBallsAfter, readRecentBalls } from '../matches/balls.js';
 import { findMatch, stateOf } from '../matches/service.js';
 import type { Bus, BusEvent } from './bus.js';
-import { restAfter } from '../yield.js';
+import { rightOfWay } from '../right-of-way.js';
 import { Semaphore } from '../semaphore.js';
 import { Room, toEntry, type Entry } from './room.js';
 
@@ -183,11 +183,8 @@ export class Hub {
    */
   private async replay(room: HubRoom, client: Client): Promise<void> {
     while (client.ws.readyState === WebSocket.OPEN) {
-      const startedAt = performance.now();
-      const inMemory = room.log.recentAfter(client.lastSentSeq);
-      const page = inMemory ?? (await this.readPage(client));
+      const page = room.log.recentAfter(client.lastSentSeq) ?? (await this.readPage(client));
       for (const entry of page) this.sendBall(client, entry);
-      if (!inMemory) await restAfter(startedAt);
       if (page.length > 0) {
         await this.drained(client);
         continue;
@@ -205,8 +202,10 @@ export class Hub {
   }
 
   private readPage(client: Client): Promise<Entry[]> {
-    return this.replayReads.run(async () =>
-      (await readBallsAfter(this.opts.db, client.matchId, client.lastSentSeq, this.opts.replayPageSize)).map(toEntry),
+    return this.replayReads.run(() =>
+      rightOfWay.run('page', async () =>
+        (await readBallsAfter(this.opts.db, client.matchId, client.lastSentSeq, this.opts.replayPageSize)).map(toEntry),
+      ),
     );
   }
 

@@ -2,6 +2,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { matches } from '../db/schema.js';
 import type { Logger } from '../logger.js';
+import { rightOfWay } from '../right-of-way.js';
 import type { Bus } from '../realtime/bus.js';
 import { bowlNextBall, leaseUntil, type BowlResult } from './bowl.js';
 import type { Rng } from './rng.js';
@@ -107,7 +108,10 @@ export class Simulator {
   private run(matchId: string): void {
     if (this.running.has(matchId) || this.abort.signal.aborted) return;
     this.opts.logger.info({ matchId }, 'simulating');
-    const done = this.bowlForever(matchId).finally(() => this.running.delete(matchId));
+    const done = this.bowlForever(matchId).finally(() => {
+      this.running.delete(matchId);
+      rightOfWay.matchStops(matchId);
+    });
     this.running.set(matchId, done);
   }
 
@@ -117,6 +121,7 @@ export class Simulator {
     let dueAt = Date.now();
     while (!this.abort.signal.aborted) {
       let result: BowlResult;
+      rightOfWay.ballStarts(matchId);
       try {
         result = await bowlNextBall(db, { matchId, owner, leaseTtlMs, rng });
       } catch (err) {
@@ -143,6 +148,7 @@ export class Simulator {
       // restart the schedule instead of bowling a burst to catch up.
       dueAt += intervalMs;
       if (dueAt < Date.now()) dueAt = Date.now() + intervalMs;
+      rightOfWay.nextBall(matchId, dueAt);
       await this.sleep(dueAt - Date.now());
     }
   }
