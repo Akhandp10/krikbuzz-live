@@ -9,6 +9,7 @@ import type { Logger } from '../logger.js';
 import { BALL_PAGE, readBallsAfter, readRecentBalls } from '../matches/balls.js';
 import { findMatch, stateOf } from '../matches/service.js';
 import type { Bus, BusEvent } from './bus.js';
+import { Semaphore } from '../semaphore.js';
 import { Room, toEntry, type Entry } from './room.js';
 
 /** Close codes a client can act on: 4xxx means "do not retry the same request". */
@@ -27,6 +28,8 @@ export interface HubOptions {
   presenceIntervalMs?: number;
   /** How long a room may be silent before we check the database for missed balls. */
   silenceMs?: number;
+  /** Whether this process bowls the match, so that its bus carries the balls. */
+  bowledHere?: (matchId: string) => boolean;
 }
 
 interface Client {
@@ -69,6 +72,7 @@ export class Hub {
       pingIntervalMs: 25_000,
       presenceIntervalMs: 5_000,
       silenceMs: 3_000,
+      bowledHere: () => true,
       ...options,
     };
     this.wss = new WebSocketServer({
@@ -82,7 +86,7 @@ export class Hub {
     this.unsubscribe = options.bus.subscribe((event) => this.onEvent(event));
     this.every(this.opts.pingIntervalMs, () => this.ping());
     this.every(this.opts.presenceIntervalMs, () => this.announcePresence());
-    this.every(this.opts.silenceMs / 2, () => this.checkSilentRooms());
+    this.every(Math.min(500, this.opts.silenceMs / 2), () => this.checkSilentRooms());
   }
 
   attach(server: Server): void {
@@ -300,12 +304,14 @@ export class Hub {
 
   /**
    * A lost ball normally shows up as a gap when the next one arrives. This covers
-   * the rest: the last ball before a pause, or another process bowling this match
-   * without a shared bus (as in an overlapping deploy without Redis).
+   * the rest: the last ball before a pause, and a match bowled by another process
+   * without a shared bus. During a deploy the old process bowls on for about a
+   * minute while fans are already here, so then we look every half second.
    */
   private async checkSilentRooms(): Promise<void> {
     const silent = [...this.rooms].filter(
-      ([, r]) => r.clients.size > 0 && Date.now() - r.log.lastEntryAt > this.opts.silenceMs,
+      ([id, r]) =>
+        r.clients.size > 0 && (!this.opts.bowledHere(id) || Date.now() - r.log.lastEntryAt > this.opts.silenceMs),
     );
     if (silent.length === 0) return;
     const rows = await this.opts.db
@@ -327,22 +333,5 @@ export class Hub {
       }
     };
     this.timers.push(setInterval(() => void run(), ms));
-  }
-}
-
-class Semaphore {
-  private readonly waiting: (() => void)[] = [];
-  constructor(private free: number) {}
-
-  async run<T>(job: () => Promise<T>): Promise<T> {
-    if (this.free > 0) this.free -= 1;
-    else await new Promise<void>((turn) => this.waiting.push(turn));
-    try {
-      return await job();
-    } finally {
-      const next = this.waiting.shift();
-      if (next) next();
-      else this.free += 1;
-    }
   }
 }

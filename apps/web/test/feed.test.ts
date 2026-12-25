@@ -23,6 +23,10 @@ class FakeSocket {
   onclose: (() => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
   closed = false;
+  sent: string[] = [];
+  send(data: string) {
+    this.sent.push(data);
+  }
   constructor(readonly since: number) {}
   close() {
     this.closed = true;
@@ -237,6 +241,16 @@ test('earlier balls are put in front, survive new balls, and do not move the liv
   expect(seqs[0]).toBe(461);
   expect(seqs).toEqual(seqs.map((_, i) => 461 + i));
   expect(t.feed.getSnapshot().lastSeq).toBe(1001);
+});
+
+test('says something every few minutes, so a free host does not fall asleep while people watch', async () => {
+  const t = await liveAtFive();
+  await tick(15 * 60_000);
+  expect(t.sockets[0]!.sent.length).toBeGreaterThanOrEqual(3);
+  t.feed.stop();
+  const before = t.sockets[0]!.sent.length;
+  await tick(15 * 60_000);
+  expect(t.sockets[0]!.sent).toHaveLength(before);
 });
 
 test('backoff grows, has jitter and is capped', () => {

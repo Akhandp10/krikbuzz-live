@@ -30,7 +30,7 @@ hard crash can still exceed 3 s between balls, by about a second or two.
 0 missed, 0 duplicate, p50 / p95 / max 2.5 / 4.5 / 6.5 ms, longest gap between balls 2509 ms. Pass.
 The container used 69 MB of memory afterwards.
 
-Storage: about 1.1 KB per ball including indexes, so roughly 39 MB a day or 1.2 GB a month.
+Storage at that time: about 1.1 KB per ball including indexes. It has been reduced since, see `docs/DEPLOY.md`.
 
 ## Phases 7 to 10: Docker image, still local (2026-12-26)
 

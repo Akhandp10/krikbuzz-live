@@ -4,7 +4,7 @@ import { CommentaryService } from './ai/commentary.js';
 import { announceSummary } from './ai/summary.js';
 import { createApp } from './app.js';
 import { ChatService } from './chat/service.js';
-import { openDatabase } from './db/client.js';
+import { openDatabase, waitForDatabase } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { seed } from './db/seed.js';
 import { loadEnv } from './env.js';
@@ -17,8 +17,17 @@ import { Simulator } from './sim/simulator.js';
 
 const env = loadEnv();
 const logger = createLogger(env);
+// Node would print an uncaught error with all its fields. Log it safely, then let the host restart us.
+for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
+  process.on(event, (err: unknown) => {
+    logger.fatal({ err }, event);
+    process.exitCode = 1;
+    setTimeout(() => process.exit(1), 200);
+  });
+}
 const database = openDatabase(env.DATABASE_URL, env.DATABASE_POOL_MAX, logger);
 
+await waitForDatabase(database.db, logger);
 if (env.MIGRATE_ON_START) {
   await runMigrations(database.db);
   await seed(database.db, env, logger);
@@ -28,7 +37,7 @@ const bus = new InProcessBus();
 if (env.REDIS_URL) logger.warn('REDIS_URL is set but the Redis bus is not built yet; using the in-process bus');
 const { llm, names: llmNames } = llmFromEnv(env, logger);
 const { db } = database;
-const hub = new Hub({ db, bus, logger });
+const hub = new Hub({ db, bus, logger, bowledHere: (id) => simulator.isBowling(id) });
 const chat = new ChatService({ db, bus, llm, logger });
 const commentary = new CommentaryService({ db, bus, llm, logger, viewers: (id) => hub.viewers(id) });
 const simulator = new Simulator({

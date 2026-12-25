@@ -46,6 +46,11 @@ export class Simulator {
     this.claimLoop ??= this.claimForever();
   }
 
+  /** True while this process bowls the match. */
+  isBowling(matchId: string): boolean {
+    return this.running.has(matchId);
+  }
+
   /** Look for claimable matches now instead of at the next poll. */
   poke(): void {
     this.wake();

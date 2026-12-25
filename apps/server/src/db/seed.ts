@@ -85,7 +85,7 @@ async function seedCompletedMatch(db: Db): Promise<void> {
       .onConflictDoNothing() // Another instance may be seeding at the same moment.
       .returning({ id: matches.id });
     if (inserted.length === 0) return;
-    await tx.insert(balls).values(played.map(ballToRow));
+    await tx.insert(balls).values(played.map((b) => ballToRow(b, state)));
     await tx
       .insert(inningsSummaries)
       .values(([1, 2] as const).map((innings) => ({ matchId: id, runNo: 1, innings, ...summaryTemplate(state, innings), source: 'template' as const })));

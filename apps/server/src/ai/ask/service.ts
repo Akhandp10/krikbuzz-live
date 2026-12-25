@@ -1,3 +1,4 @@
+import type { ScoreContext } from '@krikbuzz/shared';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { balls } from '../../db/schema.js';
@@ -50,7 +51,7 @@ export class AskService {
         });
       }
     }
-    return answerPlan(plan, state, ballsOf(this.db, matchId, match.currentRun));
+    return answerPlan(plan, state, ballsOf(this.db, matchId, match.currentRun, state));
   }
 
   /** Before the match there are no players on record worth asking an LLM about. */
@@ -73,7 +74,7 @@ function distrust(plan: Plan, question: string, find: (text: string) => string |
 
 const noBalls: BallSource = { over: async () => [], last: async () => [], overTotals: async () => [] };
 
-function ballsOf(db: Db, matchId: string, runNo: number): BallSource {
+function ballsOf(db: Db, matchId: string, runNo: number, context: ScoreContext): BallSource {
   const run = and(eq(balls.matchId, matchId), eq(balls.runNo, runNo));
   return {
     over: async (innings, over) =>
@@ -83,9 +84,9 @@ function ballsOf(db: Db, matchId: string, runNo: number): BallSource {
           .from(balls)
           .where(and(run, eq(balls.innings, innings), eq(balls.over, over)))
           .orderBy(asc(balls.seq))
-      ).map(rowToBall),
+      ).map((r) => rowToBall(r, context)),
     last: async (count) =>
-      (await db.select().from(balls).where(run).orderBy(desc(balls.seq)).limit(count)).map(rowToBall).reverse(),
+      (await db.select().from(balls).where(run).orderBy(desc(balls.seq)).limit(count)).map((r) => rowToBall(r, context)).reverse(),
     overTotals: (innings) =>
       db
         .select({ over: balls.over, runs: sql<number>`sum(${balls.totalRuns})::int` })

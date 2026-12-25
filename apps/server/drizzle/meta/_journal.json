@@ -15,6 +15,13 @@
       "when": 1798225916666,
       "tag": "0001_slim_lake",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798233186485,
+      "tag": "0002_rich_baron_strucker",
+      "breakpoints": true
     }
   ]
 }

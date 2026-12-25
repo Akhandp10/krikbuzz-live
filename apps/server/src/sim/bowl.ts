@@ -77,7 +77,7 @@ export function bowlNextBall(
     const facts = next.state.lastBall!;
     const finished = next.state.result !== null && !match.loops;
 
-    await tx.insert(balls).values(ballToRow(next.ball));
+    await tx.insert(balls).values(ballToRow(next.ball, state));
     await settlePredictions(tx, next.ball, facts);
     if (facts.inningsEnded) {
       const { innings } = facts;

@@ -119,6 +119,6 @@ GitHub Actions runs lint, typecheck, unit and integration tests and the build on
 - **The commentary check compares words, not meaning.** It refuses some good lines, and a wrong claim made without any
   telling word could pass.
 - **The chat word filter is not complete.** Without an LLM key, new or subtle abuse gets through.
-- **The database grows** by about 39 MB a day and is never pruned, because the API must be able to return every ball.
+- **The database grows** by about 8 MB a day and is never pruned, because the API must be able to return every ball.
 - **Not tested:** real phones, Safari itself (only its engine, WebKit, through Playwright), and screen readers. The
   accessibility audit is automatic, and such tools find only part of all problems.

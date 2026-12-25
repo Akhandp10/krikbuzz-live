@@ -172,6 +172,19 @@ test('a lost final ball is found without waiting for another one', async () => {
   await until('the silent check finds it', () => fan.seqs().length === 4);
 });
 
+test('while another process bowls (a deploy), balls still arrive quickly', async () => {
+  const { matchId, port, commit } = await setup({ bowledHere: () => false });
+  const fan = watch(port, `matchId=${matchId}&since=0`);
+  await once(fan.ws, 'open');
+  for (let i = 1; i <= 3; i++) {
+    await commit(); // Saved by the other process; our bus hears nothing.
+    const startedAt = Date.now();
+    await until(`ball ${i} arrives`, () => fan.seqs().length === i, 2_000);
+    expect(Date.now() - startedAt).toBeLessThan(900);
+  }
+  expect(fan.seqs()).toEqual([1, 2, 3]);
+});
+
 test('reconnecting after a server restart continues exactly where the client was', async () => {
   const first = await setup();
   await first.bowl(10);

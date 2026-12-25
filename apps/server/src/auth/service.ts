@@ -4,12 +4,20 @@ import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { users } from '../db/schema.js';
+import { Semaphore } from '../semaphore.js';
 import { ApiError } from '../http/errors.js';
 
 // OWASP minimum for argon2id, which is also this library's default algorithm.
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
 
-export const hashPassword = (password: string) => hash(password, ARGON);
+/**
+ * One hash at a time. Hashing is slow on purpose, and on a small server many at
+ * once (a class of students signing up) would take the CPU away from the live feed.
+ */
+const oneAtATime = new Semaphore(1);
+
+export const hashPassword = (password: string) => oneAtATime.run(() => hash(password, ARGON));
+const verifyPassword = (stored: string, password: string) => oneAtATime.run(() => verify(stored, password));
 
 // Checked when the email is unknown, so response time does not reveal which emails exist.
 const dummyHash = hashPassword('no-such-user');
@@ -30,7 +38,7 @@ export async function signup(db: Db, input: z.output<typeof SignupInput>): Promi
 
 export async function login(db: Db, input: z.output<typeof LoginInput>): Promise<User> {
   const [row] = await db.select().from(users).where(eq(users.email, input.email));
-  const ok = await verify(row?.passwordHash ?? (await dummyHash), input.password);
+  const ok = await verifyPassword(row?.passwordHash ?? (await dummyHash), input.password);
   if (!row || !ok) throw new ApiError(401, 'BAD_CREDENTIALS', 'Email or password is incorrect.');
   return { id: row.id, email: row.email, name: row.name, role: row.role };
 }
@@ -45,7 +53,7 @@ export async function upsertAdmin(db: Db, email: string, password: string): Prom
   const normalized = email.trim().toLowerCase();
   const [existing] = await db.select().from(users).where(eq(users.email, normalized));
   // Skip the slow hash (and a pointless write) on every boot when nothing changed.
-  if (existing?.role === 'admin' && (await verify(existing.passwordHash, password))) return;
+  if (existing?.role === 'admin' && (await verifyPassword(existing.passwordHash, password))) return;
   const passwordHash = await hashPassword(password);
   await db
     .insert(users)

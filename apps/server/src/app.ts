@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import compression from 'compression';
 import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -67,10 +68,14 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
+  // The full ball list is very repetitive and shrinks about tenfold. That matters when the
+  // host allows a few GB a month. The fastest level: the server may have a tenth of a CPU.
+  app.use(compression({ level: 1 }));
+
   const api = express.Router();
   api.use(express.json({ limit: '16kb' }));
   api.get('/health', (_req, res) => void res.json({ status: 'ok' }));
-  api.get('/health/details', async (_req, res) => {
+  api.get('/health/details', async (req, res) => {
     const database = await db.execute(sql`select 1`).then(() => 'ok', () => 'down');
     res.json({
       status: database === 'ok' ? 'ok' : 'degraded',
@@ -81,6 +86,10 @@ export function createApp(deps: AppDeps): Express {
       memoryMb: Math.round(process.memoryUsage().rss / 1048576),
       // The load test uses this to correct for clock differences.
       serverTime: Date.now(),
+      // What we take for the caller's own address, and how many proxies reported one.
+      // For setting TRUST_PROXY_HOPS: `yourIp` must be your real public address.
+      yourIp: req.ip,
+      forwardedFor: req.headers['x-forwarded-for'] ?? null,
     });
   });
   const tokens = createTokens(env.JWT_SECRET);

@@ -133,4 +133,4 @@ errors have one shape and never include a stack trace, and Helmet sets a content
 - After a hard crash the next ball can be 4 to 5 s late, because the lease has to expire first. No ball is lost.
 - Free LLM plans are small (Groq: 100 requests a day). When the day's budget is gone, commentary is template-only until midnight UTC.
 - The commentary check compares words, not meaning. It refuses some good lines, and a wrong claim made without any telling word could pass.
-- `balls` grows by about 39 MB a day and is never pruned, because `since` must be able to return every ball.
+- `balls` grows by about 8 MB a day and is never pruned, because `since` must be able to return every ball.

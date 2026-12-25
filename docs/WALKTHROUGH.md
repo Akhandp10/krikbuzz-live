@@ -105,4 +105,5 @@ into smaller rooms.
 logins, and predictions that all arrive just before an over starts. Each prediction also takes a shared lock on the match
 row, so I would watch that lock. In a test with 8 fans predicting non-stop, no ball took longer than a second.
 *Fix:* a bigger database and a connection pooler first, then read replicas for the leaderboard and old balls. The `balls`
-table grows by about 39 MB a day, so after some months I would partition it by match and run.
+table grows by about 8 MB a day, which is 226 bytes per ball with indexes, so size is not an
+urgent problem. After some months I would partition it by match and run.

@@ -32,6 +32,11 @@ const BACKOFF_BASE_MS = 500;
 const BACKOFF_MAX_MS = 15_000;
 /** Balls come every 2.5 s. After this much silence we check whether the socket is really alive. */
 const SILENCE_MS = 8_000;
+/**
+ * A free host puts the server to sleep after 15 minutes without INCOMING traffic, and
+ * watching only receives. So say something now and then. The server ignores it.
+ */
+const KEEP_AWAKE_MS = 4 * 60_000;
 
 /** "Equal jitter": at least half the delay, so retries spread out but never hammer the server. */
 export function backoffDelay(attempt: number, random: number): number {
@@ -73,6 +78,7 @@ export class LiveFeed {
   private early: Ball[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
+  private keepAwakeTimer: ReturnType<typeof setInterval> | undefined;
   private notifyTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: FeedDeps) {}
@@ -171,6 +177,7 @@ export class LiveFeed {
     socket.onopen = () => {
       if (this.socket !== socket) return;
       this.set({ status: 'catching-up' });
+      this.keepAwakeTimer = setInterval(() => socket.send('ping'), KEEP_AWAKE_MS);
       this.expectMessages(socket);
       void this.findTarget(socket);
     };
@@ -293,6 +300,7 @@ export class LiveFeed {
     const socket = this.socket;
     this.socket = null;
     clearTimeout(this.silenceTimer);
+    clearInterval(this.keepAwakeTimer);
     socket?.close();
   }
 

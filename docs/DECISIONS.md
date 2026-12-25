@@ -42,3 +42,8 @@ Each entry: what we chose and why.
 - **Browser tests run in Chromium and WebKit.** Both bugs of phase 10 (the blank page, and a crash when leaving the chat) depended on the browser. Every test also fails on any uncaught page error.
 - **The scoreboard is sticky only on screens at least 512 px high**, or it would cover most of a phone in landscape.
 - **The theme follows the system until the fan chooses one.** The choice is kept in the browser.
+- **The score snapshot is stored packed**, 50 bytes instead of about 610, and rebuilt on reading (`score-codec.ts`). Template commentary is not stored either, as it follows from the ball. Together: 226 bytes per ball with indexes instead of 898. The API returns the same fields; 10,000 balls were compared before and after. If a template's wording changes, old template lines change with it.
+- **Hosting: Render's free plan in Singapore**, one web service and one Postgres. It sleeps without incoming traffic, so the client sends a small message every 4 minutes while someone watches.
+- **Passwords are hashed one at a time.** On a tenth of a CPU, many hashes at once would delay the live feed. Many simultaneous signups wait in line instead.
+- **Failed queries are logged without their values**, which can be emails, password hashes or chat texts.
+- **Moving the database loads rows in batches into tables that already have their indexes.** The usual way, building the indexes at the end, ran a 256 MB Postgres out of memory.

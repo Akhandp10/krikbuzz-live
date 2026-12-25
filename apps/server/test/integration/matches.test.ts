@@ -87,6 +87,26 @@ test('balls are never truncated, even over many pages', async () => {
   expect(balls.map((b: Ball) => b.seq)).toEqual(range(1, 5000));
 });
 
+test('rows written before the compact format are returned unchanged', async () => {
+  await addMatch(database.db, 'legacy', { simStatus: 'idle' });
+  const [ball] = (await get('/api/matches/falcons-comets/balls?since=50')).body.balls as Ball[];
+  await database.pool.query(
+    `insert into balls (match_id, seq, run_no, innings, over, ball_in_over, legal, free_hit, batter, non_striker, bowler, runs_bat,
+                        extras_type, extras_runs, total_runs, wicket_type, player_out, fielder, score, commentary, commentary_source, created_at)
+     select 'legacy', 1, run_no, innings, over, ball_in_over, legal, free_hit, batter, non_striker, bowler, runs_bat,
+            extras_type, extras_runs, total_runs, wicket_type, player_out, fielder, $1, $2, 'template', created_at
+     from balls where match_id = 'falcons-comets' and seq = 51`,
+    [JSON.stringify(ball!.score), 'An old line.'],
+  );
+  const { balls } = (await get('/api/matches/legacy/balls')).body;
+  expect(balls).toEqual([{ ...ball, matchId: 'legacy', seq: 1, commentary: 'An old line.' }]);
+});
+
+test('the ball list is compressed', async () => {
+  const res = await fetch(`${api.base}/api/matches/falcons-comets/balls`);
+  expect(res.headers.get('content-encoding')).toMatch(/gzip|br/);
+});
+
 test('bad since is 400 and unknown matches are 404', async () => {
   for (const since of ['abc', '-1', '1.5', '1&since=2']) {
     expect((await get(`/api/matches/demo/balls?since=${since}`)).status).toBe(400);
