@@ -31,7 +31,7 @@ const KEEP = 400;
 const BACKOFF_BASE_MS = 500;
 const BACKOFF_MAX_MS = 15_000;
 /** Balls come every 2.5 s. After this much silence we check whether the socket is really alive. */
-const SILENCE_MS = 8_000;
+const SILENCE_MS = 5_000;
 /**
  * A free host puts the server to sleep after 15 minutes without INCOMING traffic, and
  * watching only receives. So say something now and then. The server ignores it.

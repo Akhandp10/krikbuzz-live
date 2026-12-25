@@ -17,6 +17,11 @@ export const test = base.extend<{ noPageErrors: void }>({
 });
 export { expect };
 
+/** In the last over of a match nothing is left to predict. That passes within half a minute. */
+export async function waitForOpenOver(page: Page) {
+  await expect(page.getByRole('button', { name: /^0–5 runs in over/ }).first()).toBeVisible({ timeout: 40_000 });
+}
+
 /** Fills the login dialog that is open. */
 export async function signUp(page: Page, name: string) {
   const dialog = page.getByRole('dialog');

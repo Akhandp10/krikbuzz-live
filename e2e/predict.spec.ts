@@ -1,9 +1,10 @@
-import { expect, signUp, test } from './helpers.js';
+import { expect, signUp, test, waitForOpenOver } from './helpers.js';
 
 test('tapping a bucket asks for an account, then saves that same pick and scores it', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(130_000);
   await page.goto('/');
   await page.getByRole('button', { name: 'Predict' }).click();
+  await waitForOpenOver(page);
   // Any open over will do. Which one is open changes as the demo plays.
   const bucket = page.getByRole('button', { name: /^6–10 runs in over/ }).first();
   await bucket.click();

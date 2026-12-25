@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './helpers.js';
+import { expect, test, waitForOpenOver } from './helpers.js';
 
 const TABS = ['Live', 'Scorecard', 'Predict', 'Chat', 'Ask'];
 const openTab = (page: Page, name: string) => page.getByRole('group', { name: 'Show' }).getByRole('button', { name }).click();
@@ -41,6 +41,7 @@ test('every control is at least 44 px high', async ({ page }) => {
 });
 
 test('keyboard only: reach a tab, predict, and return to the button after Escape', async ({ page, browserName }) => {
+  test.setTimeout(80_000);
   // Safari's Tab skips buttons unless the user changes a setting. Option+Tab always reaches them.
   const tabKey = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.goto('/');
@@ -55,6 +56,7 @@ test('keyboard only: reach a tab, predict, and return to the button after Escape
   };
   await tabUntil(/^Predict$/);
   await page.keyboard.press('Enter');
+  await waitForOpenOver(page);
   await tabUntil(/^0–5 runs in over/);
   // The focus ring must be visible, not only present.
   expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
