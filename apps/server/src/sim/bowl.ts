@@ -1,13 +1,32 @@
-import { createMatch, type Ball, type MatchState, type Team } from '@krikbuzz/shared';
+import {
+  bucketOf,
+  createMatch,
+  openSlots,
+  type Ball,
+  type BallFacts,
+  type MatchState,
+  type SideMessage,
+  type Team,
+} from '@krikbuzz/shared';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { balls, matches } from '../db/schema.js';
 import { ballToRow } from '../matches/balls.js';
+import { settlePredictions } from '../predictions/scoring.js';
 import { advance } from './advance.js';
 import type { Rng } from './rng.js';
 
 export type BowlResult =
-  | { kind: 'bowled'; ball: Ball; matchOver: boolean }
+  | {
+      kind: 'bowled';
+      ball: Ball;
+      facts: BallFacts;
+      state: MatchState;
+      /** To broadcast after the ball. */
+      messages: SideMessage[];
+      /** True if the match does not loop and has ended. */
+      finished: boolean;
+    }
   /** Someone else may be the simulator now. Nothing was written. */
   | { kind: 'lease-lost' }
   /** Paused or finished. The lease has been given up. */
@@ -54,10 +73,11 @@ export function bowlNextBall(
 
     const seq = match.lastSeq + 1;
     const next = advance(state, { matchId: match.id, runNo, seq, ts: Date.now() }, opts.rng);
-    const matchOver = next.state.result !== null;
-    const finished = matchOver && !match.loops;
+    const facts = next.state.lastBall!;
+    const finished = next.state.result !== null && !match.loops;
 
     await tx.insert(balls).values(ballToRow(next.ball));
+    await settlePredictions(tx, next.ball, facts);
     await tx
       .update(matches)
       .set({
@@ -71,6 +91,21 @@ export function bowlNextBall(
         leaseExpiresAt: finished ? null : leaseUntil(opts.leaseTtlMs),
       })
       .where(thisMatch);
-    return { kind: 'bowled', ball: next.ball, matchOver: finished };
+
+    const position = { oversPerInnings: match.oversPerInnings, loops: match.loops };
+    const before = openSlots({ ...position, state, runNo });
+    const open = openSlots({ ...position, state: next.state, runNo });
+    const messages: SideMessage[] = [];
+    if (facts.overEnded) {
+      const { innings, over } = facts;
+      const runs = facts.overRuns;
+      messages.push({
+        type: 'over_result', matchId: match.id, ballSeq: seq, runNo, innings, over, runs, bucket: bucketOf(runs),
+      });
+    }
+    if (JSON.stringify(before) !== JSON.stringify(open)) {
+      messages.push({ type: 'prediction_window', matchId: match.id, ballSeq: seq, open });
+    }
+    return { kind: 'bowled', ball: next.ball, facts, state: next.state, messages, finished };
   });
 }

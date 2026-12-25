@@ -11,8 +11,9 @@ import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { errorHandler, notFound } from './http/errors.js';
 import type { Logger } from './logger.js';
-import type { Bus } from './realtime/bus.js';
 import { matchRoutes } from './matches/routes.js';
+import { predictionRoutes } from './predictions/routes.js';
+import type { Bus } from './realtime/bus.js';
 
 export interface AppDeps {
   env: Env;
@@ -69,7 +70,9 @@ export function createApp({ env, db, bus, logger, onSimulationChange = () => {} 
   });
   const tokens = createTokens(env.JWT_SECRET);
   api.use('/auth', authRoutes(db, tokens, env));
-  api.use('/matches', matchRoutes(db, createGuards(db, tokens), onSimulationChange));
+  const guards = createGuards(db, tokens);
+  api.use('/matches', matchRoutes(db, guards, onSimulationChange));
+  api.use('/matches', predictionRoutes(db, guards));
   api.use(notFound);
   app.use('/api', api);
 

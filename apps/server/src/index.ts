@@ -6,6 +6,7 @@ import { runMigrations } from './db/migrate.js';
 import { seed } from './db/seed.js';
 import { loadEnv } from './env.js';
 import { createLogger } from './logger.js';
+import { announceLeaderboard } from './predictions/service.js';
 import { InProcessBus } from './realtime/bus.js';
 import { Hub } from './realtime/hub.js';
 import { Simulator } from './sim/simulator.js';
@@ -29,6 +30,9 @@ const simulator = new Simulator({
   intervalMs: env.BALL_INTERVAL_MS,
   leaseTtlMs: env.LEASE_TTL_MS,
   leaseRenewMs: env.LEASE_RENEW_MS,
+  afterBall: ({ ball, facts }) => {
+    if (facts.overEnded) void announceLeaderboard(database.db, bus, logger, ball.matchId);
+  },
 });
 const server = createServer(
   createApp({ env, db: database.db, bus, logger, onSimulationChange: () => simulator.poke() }),

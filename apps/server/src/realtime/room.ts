@@ -59,6 +59,11 @@ export class Room {
     this.enqueue(() => this.fillUpTo(seq));
   }
 
+  /** Runs after every ball accepted so far, so an over result never overtakes its last ball. */
+  afterBalls(job: () => void): void {
+    this.enqueue(job);
+  }
+
   /** The next balls after `seq` if they are all in memory, otherwise null. */
   recentAfter(seq: number): Entry[] | null {
     if (seq >= this.lastSeq) return [];
@@ -69,7 +74,7 @@ export class Room {
   private enqueue(job: () => void | Promise<void>): void {
     this.queue = this.queue.then(job).catch((err: unknown) => {
       // lastSeq has not moved past the gap, so the next ball or check tries again.
-      this.opts.logger.error({ err }, 'could not fill a gap in the ball log');
+      this.opts.logger.error({ err }, 'a job in the ball log failed');
     });
   }
 

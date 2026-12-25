@@ -106,6 +106,7 @@ export const predictions = pgTable(
     bucket: text('bucket', { enum: ['0-5', '6-10', '11+'] }).notNull(),
     status: text('status', { enum: ['open', 'scored', 'void'] }).notNull().default('open'),
     points: integer('points'),
+    overRuns: integer('over_runs'),
     scoredAt: timestamp('scored_at', { withTimezone: true }),
     createdAt: createdAt(),
   },

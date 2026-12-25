@@ -8,6 +8,13 @@
       "when": 1798221789931,
       "tag": "0000_misty_butterfly",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798225916666,
+      "tag": "0001_slim_lake",
+      "breakpoints": true
     }
   ]
 }

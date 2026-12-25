@@ -241,7 +241,7 @@ export class Hub {
     const room = this.rooms.get(event.matchId);
     if (!room) return; // Nobody has watched here yet. The room reads its history when it is created.
     if (event.kind === 'ball') room.log.accept(event.ball);
-    else this.broadcast(room, event.message);
+    else room.log.afterBalls(() => this.broadcast(room, event.message));
   }
 
   private deliver(room: HubRoom, client: Client, entry: Entry): void {

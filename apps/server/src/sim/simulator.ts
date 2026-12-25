@@ -17,7 +17,11 @@ export interface SimulatorOptions {
   /** How often leases are renewed and free ones looked for. */
   leaseRenewMs: number;
   rng?: Rng;
+  /** Slower follow-up work (leaderboard, commentary). Never awaited, so it cannot delay a ball. */
+  afterBall?: (result: Bowled) => void;
 }
+
+export type Bowled = Extract<BowlResult, { kind: 'bowled' }>;
 
 const RETRY_MS = 250;
 
@@ -123,10 +127,12 @@ export class Simulator {
       }
       try {
         bus.publish({ kind: 'ball', matchId, ball: { ...result.ball, ts: Date.now() } });
+        for (const message of result.messages) bus.publish({ kind: 'message', matchId, message });
+        this.opts.afterBall?.(result);
       } catch (err) {
         logger.error({ err, matchId, seq: result.ball.seq }, 'publishing a committed ball failed');
       }
-      if (result.matchOver) return;
+      if (result.finished) return;
 
       // Aim at a fixed schedule so small delays do not add up. After a long stall,
       // restart the schedule instead of bowling a burst to catch up.

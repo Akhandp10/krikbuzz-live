@@ -1,6 +1,8 @@
 import {
+  openSlots,
   toScore,
   toScorecard,
+  type MatchPosition,
   type MatchState,
   type MatchSummary,
   type SimulateInput,
@@ -29,6 +31,13 @@ export async function getMatch(db: Db, id: string): Promise<MatchRow> {
 
 export const stateOf = (row: MatchRow) => row.engineState as MatchState | null;
 
+export const positionOf = (row: MatchRow): MatchPosition => ({
+  state: stateOf(row),
+  runNo: row.currentRun,
+  oversPerInnings: row.oversPerInnings,
+  loops: row.loops,
+});
+
 export function summarize(row: MatchRow): MatchSummary {
   const state = stateOf(row);
   return {
@@ -54,7 +63,13 @@ export async function matchDetails(db: Db, id: string) {
   const row = await getMatch(db, id);
   const { score, ...match } = summarize(row);
   const state = stateOf(row);
-  return { match, scoreboard: score, scorecard: state ? toScorecard(state) : [], latestSeq: row.lastSeq };
+  return {
+    match,
+    scoreboard: score,
+    scorecard: state ? toScorecard(state) : [],
+    predictionWindow: openSlots(positionOf(row)),
+    latestSeq: row.lastSeq,
+  };
 }
 
 /** Records what the admin wants. The simulator that holds (or claims) the lease acts on it. */

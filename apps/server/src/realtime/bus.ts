@@ -1,9 +1,8 @@
-import type { Ball, ServerMessage } from '@krikbuzz/shared';
+import type { Ball, SideMessage } from '@krikbuzz/shared';
 
 export type BusEvent =
   | { kind: 'ball'; matchId: string; ball: Ball }
-  /** Anything that is not a ball. Balls have ordering rules, these do not. */
-  | { kind: 'message'; matchId: string; message: Exclude<ServerMessage, { type: 'ball' }> };
+  | { kind: 'message'; matchId: string; message: SideMessage };
 
 /**
  * Carries committed events to every hub. Delivery is best effort: the hub finds
