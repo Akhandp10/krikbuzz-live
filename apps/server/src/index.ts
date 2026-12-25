@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
+import { ChatService } from './chat/service.js';
 import { openDatabase } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { seed } from './db/seed.js';
 import { loadEnv } from './env.js';
+import { noLlm } from './llm/client.js';
+import type { Llm } from './llm/types.js';
 import { createLogger } from './logger.js';
 import { announceLeaderboard } from './predictions/service.js';
 import { InProcessBus } from './realtime/bus.js';
@@ -34,8 +37,10 @@ const simulator = new Simulator({
     if (facts.overEnded) void announceLeaderboard(database.db, bus, logger, ball.matchId);
   },
 });
+const llm: Llm = noLlm; // Real providers arrive with phase 9.
+const chat = new ChatService({ db: database.db, bus, llm, logger });
 const server = createServer(
-  createApp({ env, db: database.db, bus, logger, onSimulationChange: () => simulator.poke() }),
+  createApp({ env, db: database.db, bus, llm, chat, logger, onSimulationChange: () => simulator.poke() }),
 );
 const hub = new Hub({ db: database.db, bus, logger });
 hub.attach(server);
@@ -51,6 +56,7 @@ async function shutdown(signal: string): Promise<void> {
   // Release the lease first, so another instance can carry on without waiting for it to expire.
   await simulator.stop();
   await hub.close();
+  chat.close();
   await new Promise((done) => server.close(done));
   await database.close();
 }

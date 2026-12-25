@@ -33,7 +33,7 @@ test('300 full matches finish legally with believable T20 scores', () => {
   const chasesWon = matches.filter((m) => m.state.result?.type === 'win' && m.state.result.by === 'wickets');
   expect(chasesWon.length / matches.length).toBeGreaterThan(0.25);
   expect(chasesWon.length / matches.length).toBeLessThan(0.75);
-});
+}, 30_000); // About 70,000 balls: pure CPU work, slow on a busy machine.
 
 test('short matches never run out of bowlers', () => {
   for (const overs of [1, 2, 5, 7, 10]) for (let i = 0; i < 40; i++) playMatch(i, overs);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ChatEntry } from './chat.js';
 import { Ball, Score } from './match.js';
 import { BUCKETS, LeaderboardRow, Slot } from './predictions.js';
 
@@ -50,6 +51,11 @@ export const LeaderboardMessage = z.object({
   leaderboard: z.array(LeaderboardRow),
 });
 
+export const ChatMessage = ChatEntry.extend({ type: z.literal('chat'), matchId: z.string() });
+
+/** A message that a later check found abusive. Clients must take it off the screen. */
+export const ChatRemovedMessage = z.object({ type: z.literal('chat_removed'), matchId: z.string(), id: z.string() });
+
 export const ServerMessage = z.discriminatedUnion('type', [
   BallMessage,
   SnapshotMessage,
@@ -57,6 +63,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   PredictionWindowMessage,
   OverResultMessage,
   LeaderboardMessage,
+  ChatMessage,
+  ChatRemovedMessage,
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
 /** Everything except balls. Balls have ordering rules, these do not. */

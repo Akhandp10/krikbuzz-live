@@ -7,9 +7,13 @@ import { pinoHttp } from 'pino-http';
 import { createGuards } from './auth/middleware.js';
 import { authRoutes } from './auth/routes.js';
 import { createTokens } from './auth/tokens.js';
+import { chatRoutes } from './chat/routes.js';
+import { ChatService } from './chat/service.js';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { errorHandler, notFound } from './http/errors.js';
+import { noLlm } from './llm/client.js';
+import type { Llm } from './llm/types.js';
 import type { Logger } from './logger.js';
 import { matchRoutes } from './matches/routes.js';
 import { predictionRoutes } from './predictions/routes.js';
@@ -18,13 +22,18 @@ import type { Bus } from './realtime/bus.js';
 export interface AppDeps {
   env: Env;
   db: Db;
-  bus: Pick<Bus, 'kind'>;
+  bus: Bus;
+  llm?: Llm;
+  /** Built here by default; passed in when the caller needs to close it. */
+  chat?: ChatService;
   logger: Logger;
   /** Called after an admin starts, pauses or resumes a match. */
   onSimulationChange?: () => void;
 }
 
-export function createApp({ env, db, bus, logger, onSimulationChange = () => {} }: AppDeps): Express {
+export function createApp(deps: AppDeps): Express {
+  const { env, db, bus, logger, llm = noLlm, onSimulationChange = () => {} } = deps;
+  const chat = deps.chat ?? new ChatService({ db, bus, llm, logger });
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
@@ -73,6 +82,7 @@ export function createApp({ env, db, bus, logger, onSimulationChange = () => {} 
   const guards = createGuards(db, tokens);
   api.use('/matches', matchRoutes(db, guards, onSimulationChange));
   api.use('/matches', predictionRoutes(db, guards));
+  api.use('/matches', chatRoutes(db, guards, chat));
   api.use(notFound);
   app.use('/api', api);
 
