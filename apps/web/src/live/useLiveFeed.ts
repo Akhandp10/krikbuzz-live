@@ -1,8 +1,22 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import type { SideMessage } from '@krikbuzz/shared';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { getBalls, getMatchDetails } from '../api.js';
 import { LiveFeed, type LiveSnapshot } from './feed.js';
 
-export function useLiveFeed(matchId: string): LiveSnapshot & { retry: () => void } {
+export interface Live extends LiveSnapshot {
+  feed: LiveFeed;
+}
+
+/** Calls the handler for each result, leaderboard or chat message. */
+export function useMessages(feed: LiveFeed, handler: (message: SideMessage) => void): void {
+  const latest = useRef(handler);
+  useEffect(() => {
+    latest.current = handler;
+  });
+  useEffect(() => feed.onMessage((message) => latest.current(message)), [feed]);
+}
+
+export function useLiveFeed(matchId: string): Live {
   const feed = useMemo(
     () =>
       new LiveFeed({
@@ -35,5 +49,5 @@ export function useLiveFeed(matchId: string): LiveSnapshot & { retry: () => void
     };
   }, [feed]);
 
-  return { ...useSyncExternalStore(feed.subscribe, feed.getSnapshot), retry: () => feed.wake() };
+  return { ...useSyncExternalStore(feed.subscribe, feed.getSnapshot), feed };
 }

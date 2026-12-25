@@ -1,4 +1,4 @@
-import { ServerMessage, type Ball, type Score } from '@krikbuzz/shared';
+import { ServerMessage, type Ball, type Score, type SideMessage, type Slot } from '@krikbuzz/shared';
 import type { MatchDetails } from '../api.js';
 
 export type LiveStatus = 'connecting' | 'catching-up' | 'live' | 'reconnecting';
@@ -10,6 +10,8 @@ export interface LiveSnapshot {
   score: Score | null;
   lastSeq: number;
   viewers: number | null;
+  /** Overs that can be predicted now. */
+  openOvers: Slot[];
   /** Set only when there is nothing to show yet: the first load failed. */
   failure: 'not-found' | 'unreachable' | null;
 }
@@ -49,9 +51,13 @@ export class LiveFeed {
     score: null,
     lastSeq: 0,
     viewers: null,
+    openOvers: [],
     failure: null,
   };
   private readonly listeners = new Set<() => void>();
+  private readonly messageListeners = new Set<(message: SideMessage) => void>();
+  /** The ball `openOvers` belongs to, so an older answer cannot replace a newer one. */
+  private openOversAt = -1;
   private socket: WebSocket | null = null;
   private stopped = true;
   private loaded = false;
@@ -69,6 +75,11 @@ export class LiveFeed {
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  };
+  /** For everything that is not a ball: results, leaderboard, chat. */
+  readonly onMessage = (listener: (message: SideMessage) => void): (() => void) => {
+    this.messageListeners.add(listener);
+    return () => this.messageListeners.delete(listener);
   };
   readonly getSnapshot = (): LiveSnapshot => this.snapshot;
 
@@ -116,6 +127,7 @@ export class LiveFeed {
           score: details.scoreboard,
           failure: null,
         });
+        this.setOpenOvers(details.predictionWindow, details.latestSeq);
         this.target = details.latestSeq;
         this.loaded = true;
       }
@@ -153,7 +165,10 @@ export class LiveFeed {
   /** Learns how far behind we are, to tell "Catching up" from "Live". */
   private async findTarget(socket: WebSocket): Promise<void> {
     try {
-      this.target = (await this.deps.getDetails()).latestSeq;
+      const details = await this.deps.getDetails();
+      this.target = details.latestSeq;
+      // The window may have changed while we were away, and that message is not replayed.
+      this.setOpenOvers(details.predictionWindow, details.latestSeq);
     } catch {
       this.target = this.snapshot.lastSeq; // Only the label depends on it.
     }
@@ -177,8 +192,16 @@ export class LiveFeed {
     const parsed = ServerMessage.safeParse(json);
     if (!parsed.success) return;
     const message = parsed.data;
-    if (message.type === 'ball') this.accept([message]);
-    else if (message.type === 'presence') this.set({ viewers: message.viewers });
+    if (message.type === 'ball') return this.accept([message]);
+    if (message.type === 'presence') this.set({ viewers: message.viewers });
+    if (message.type === 'prediction_window') this.setOpenOvers(message.open, message.ballSeq);
+    this.messageListeners.forEach((l) => l(message));
+  }
+
+  private setOpenOvers(openOvers: Slot[], seq: number): void {
+    if (seq < this.openOversAt) return;
+    this.openOversAt = seq;
+    this.set({ openOvers });
   }
 
   private accept(incoming: Ball[]): void {

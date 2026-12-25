@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from './Button.js';
 
 /** One look for every empty and error state. */
 export function Notice(props: { title: string; children?: ReactNode; action?: string; onAction?: () => void }) {
@@ -7,13 +8,9 @@ export function Notice(props: { title: string; children?: ReactNode; action?: st
       <p className="font-semibold">{props.title}</p>
       {props.children && <p className="mt-1 text-muted">{props.children}</p>}
       {props.action && (
-        <button
-          type="button"
-          onClick={props.onAction}
-          className="mt-4 min-h-11 cursor-pointer rounded-md bg-marigold px-5 font-semibold text-marigold-ink"
-        >
+        <Button onClick={props.onAction} className="mt-4">
           {props.action}
-        </button>
+        </Button>
       )}
     </div>
   );

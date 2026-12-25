@@ -15,6 +15,9 @@ const ball = (seq: number): Ball => ({
   score: score(seq), commentary: null, commentarySource: null, ts: 0,
 });
 
+/** One open over, numbered after the ball it belongs to, so tests can tell answers apart. */
+const slots = (seq: number) => [{ runNo: 1, innings: 1, over: seq }];
+
 class FakeSocket {
   onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
@@ -39,7 +42,7 @@ function setup(latest: number) {
       : Promise.resolve(Array.from({ length: server.latest - since }, (_, i) => ball(since + 1 + i))),
   );
   const getDetails = vi.fn(() =>
-    server.down ? fail() : Promise.resolve({ latestSeq: server.latest, scoreboard: score(server.latest) } as MatchDetails),
+    server.down ? fail() : Promise.resolve({ latestSeq: server.latest, scoreboard: score(server.latest), predictionWindow: slots(server.latest) } as MatchDetails),
   );
   const feed = new LiveFeed({
     getDetails,
@@ -189,6 +192,28 @@ test('stop and start again (React strict mode) leaves exactly one socket', async
   t.feed.start();
   await tick(5000);
   expect(t.sockets.filter((s) => !s.closed)).toHaveLength(1);
+});
+
+test('the prediction window follows the newest ball, and other messages reach listeners', async () => {
+  const t = await liveAtFive();
+  const heard: string[] = [];
+  t.feed.onMessage((m) => heard.push(m.type));
+  const send = (ballSeq: number) =>
+    t.sockets[0]!.onmessage!({
+      data: JSON.stringify({ type: 'prediction_window', matchId: 'demo', ballSeq, open: slots(ballSeq) }),
+    });
+  send(9);
+  send(7); // Late: must not replace the newer one.
+  expect(t.feed.getSnapshot().openOvers).toEqual(slots(9));
+  expect(heard).toEqual(['prediction_window', 'prediction_window']);
+
+  // Missed while away: learned again on reconnect.
+  t.sockets[0]!.onclose!();
+  t.server.latest = 12;
+  await tick(500);
+  t.sockets[1]!.onopen!();
+  await tick();
+  expect(t.feed.getSnapshot().openOvers).toEqual(slots(12));
 });
 
 test('backoff grows, has jitter and is capped', () => {
