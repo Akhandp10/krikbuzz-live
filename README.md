@@ -83,11 +83,11 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | Command | What it does | Last local result |
 |---|---|---|
 | `npm run typecheck`, `npm run lint` | | pass |
-| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 394 pass |
+| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 398 pass |
 | `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 96 pass |
 | `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
 | `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
-| `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 52 pass |
+| `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 62 pass |
 | `npm run build && npm run test:crash` | Kills the simulator 8 times | takeover in 1.5 to 1.9 s, no ball lost |
 | `npm run test:ai` | The real LLM providers, with your keys | Gemini and Groq both work, see [docs/AI-CHECK.md](docs/AI-CHECK.md) |
 
