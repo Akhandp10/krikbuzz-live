@@ -28,8 +28,8 @@ export function Leaderboard({ matchId, live }: { matchId: string; live: Live }) 
   const rows = query.data?.slice(0, 10);
 
   return (
-    <div className="border-t border-line pb-4">
-      <div className="flex items-center justify-between gap-3 px-4 pt-3">
+    <div className="border-line pb-2 max-lg:border-t">
+      <div className="flex items-center justify-between gap-3 px-4 pt-2 lg:px-0 desk:pt-1">
         <h3 className="font-score text-xl font-semibold">Leaderboard</h3>
         <div role="group" aria-label="Leaderboard for" className="flex">
           {SCOPES.map((s) => (
@@ -38,7 +38,7 @@ export function Leaderboard({ matchId, live }: { matchId: string; live: Live }) 
               type="button"
               aria-pressed={scope === s.id}
               onClick={() => setScope(s.id)}
-              className="min-h-11 cursor-pointer px-2.5 text-sm text-muted aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:underline-offset-4"
+              className="min-h-11 cursor-pointer rounded-md px-2.5 text-sm font-semibold text-muted hover:text-ink aria-pressed:bg-raised aria-pressed:text-ink desk:min-h-8"
             >
               {s.label}
             </button>
@@ -46,10 +46,10 @@ export function Leaderboard({ matchId, live }: { matchId: string; live: Live }) 
         </div>
       </div>
       {rows && rows.length > 0 ? (
-        <table className="w-full">
+        <table className="w-full text-[0.9375rem]">
           <thead className="text-sm text-muted">
             <tr>
-              <th scope="col" className="w-12 py-1 pl-4 text-left font-normal">
+              <th scope="col" className="w-10 py-1 pl-4 text-left lg:pl-2 font-normal">
                 <span className="sr-only">Rank</span>#
               </th>
               <th scope="col" className="py-1 text-left font-normal">
@@ -58,7 +58,7 @@ export function Leaderboard({ matchId, live }: { matchId: string; live: Live }) 
               <th scope="col" className="py-1 text-right font-normal">
                 Right
               </th>
-              <th scope="col" className="py-1 pr-4 text-right font-normal">
+              <th scope="col" className="py-1 pr-4 text-right lg:pr-2 font-normal">
                 Points
               </th>
             </tr>
@@ -67,27 +67,27 @@ export function Leaderboard({ matchId, live }: { matchId: string; live: Live }) 
             {rows.map((r) => {
               const me = r.userId === session?.user.id;
               return (
-                <tr key={r.userId} className={me ? 'bg-marigold/20 font-semibold' : ''}>
-                  <td className="py-2 pl-4 font-score text-lg">{r.rank}</td>
-                  <td className="max-w-0 truncate py-2">
+                <tr key={r.userId} className={me ? 'bg-raised font-semibold' : ''}>
+                  <td className="py-1.5 pl-4 lg:pl-2">{r.rank}</td>
+                  <td className="max-w-0 truncate py-1.5">
                     {r.name}
                     {me && ' (you)'}
                   </td>
-                  <td className="py-2 text-right text-muted tabular-nums">
+                  <td className="py-1.5 text-right text-muted tabular-nums">
                     {r.correct}/{r.played}
                   </td>
-                  <td className="py-2 pr-4 text-right font-score text-lg font-bold">{r.points}</td>
+                  <td className="py-1.5 pr-4 text-right lg:pr-2 font-semibold">{r.points}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       ) : query.isError ? (
-        <button type="button" onClick={() => void query.refetch()} className="min-h-11 cursor-pointer px-4 underline">
+        <button type="button" onClick={() => void query.refetch()} className="min-h-11 cursor-pointer px-4 underline lg:px-0">
           The leaderboard did not load. Try again
         </button>
       ) : (
-        <p className="px-4 py-2 text-muted">{rows ? 'Nobody has predicted yet. Be the first.' : 'Loading…'}</p>
+        <p className="px-4 py-1.5 text-muted lg:px-0">{rows ? 'Nobody has predicted yet. Be the first.' : 'Loading…'}</p>
       )}
     </div>
   );

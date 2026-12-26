@@ -1,7 +1,7 @@
-/** Marks text that an AI wrote. Nothing else on the page may use these colours. */
+/** Marks text that an AI wrote. Nothing else on the page may use this colour. */
 export function AiTag({ title = 'This line was written by AI' }: { title?: string }) {
   return (
-    <span title={title} className="ai-tag rounded px-1.5 py-px align-[1px] text-xs font-semibold">
+    <span title={title} className="shrink-0 text-xs font-semibold text-ai-text">
       AI
     </span>
   );

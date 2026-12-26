@@ -28,7 +28,7 @@ export function AdminPanel({ matchId, match }: { matchId: string; match: Pick<Ma
     ['resume', 'Resume'],
   ];
   return (
-    <section aria-labelledby="admin-title" className="mb-3 rounded-2xl border border-line bg-card px-4 py-2">
+    <section aria-labelledby="admin-title" className="mb-3 shrink-0 rounded-[10px] bg-card px-4 py-2 low:mb-2.5 low:py-0.5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="admin-title" className="mr-auto w-full font-semibold sm:w-auto">
           Simulator

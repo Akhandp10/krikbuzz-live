@@ -1,245 +1,141 @@
-import type { Ball } from '@krikbuzz/shared';
-import { Fragment, useEffect, useRef, useState } from 'react';
-import {
-  ballKind,
-  FILTERS,
-  groupByOver,
-  isFinishedOver,
-  matchesFilter,
-  outcome,
-  overRecap,
-  type BallKind,
-  type Filter,
-  type OverGroup,
-} from '../describe.js';
+import type { Ball, InningsSummary } from '@krikbuzz/shared';
+import { useState } from 'react';
+import { ballKind, FILTERS, isFinishedOver, matchesFilter, outcome, overRecap, type Filter, type OverGroup } from '../describe.js';
 import type { Live } from '../live/useLiveFeed.js';
+import { useWholeMatch, type BallView } from '../view.js';
 import { AiTag } from './AiTag.js';
 import { BallBadge } from './BallBadge.js';
 import { Notice } from './Notice.js';
+import { OverChart } from './OverChart.js';
+import { BackToLive, OverSlider } from './OverSlider.js';
 import { SummaryCard } from './SummaryCard.js';
 
-/** Height of the small scoreboard that slides in at the top. */
-const STICKY_BOARD_PX = 56;
-/** A coloured edge and a light tint. The badge and the words say the same. */
-const TINT: Partial<Record<BallKind, string>> = {
-  four: 'border-four bg-four/10',
-  six: 'border-six bg-six/12',
-  wicket: 'border-wicket bg-wicket/12',
-};
-
 function BallRow({ ball }: { ball: Ball }) {
-  const tint = TINT[ballKind(ball)];
+  const kind = ballKind(ball);
+  const big = kind === 'four' || kind === 'six' || kind === 'wicket';
   return (
-    <li
-      data-seq={ball.seq}
-      className={`flex items-center gap-3 border-l-4 py-2.5 pr-4 pl-3 ${tint ?? 'border-transparent'}`}
-    >
-      <span className="w-9 shrink-0 font-score text-lg text-muted">{ball.display}</span>
-      <BallBadge ball={ball} />
-      <p className="min-w-0">
-        <span className="block text-sm text-muted">
-          {ball.bowler} to {ball.batter}
-          {ball.freeHit && ', free hit'}
-        </span>
-        <span className={tint ? 'font-semibold' : ''}>{ball.commentary ?? outcome(ball)}</span>
-        {ball.commentarySource === 'ai' && (
-          <span className="ml-1.5">
-            <AiTag />
-          </span>
-        )}
+    <li data-seq={ball.seq} className="flex min-h-[var(--row,3.375rem)] items-center gap-3 py-1 low:py-0.5">
+      <span className="w-9 shrink-0 text-[0.9375rem] font-semibold text-muted">{ball.display}</span>
+      <BallBadge ball={ball} className="size-8 low:size-7" />
+      <p className={`min-w-0 flex-1 text-[0.9375rem] leading-snug ${big ? 'font-semibold' : ''}`}>
+        {/* The badge is only a picture. A free hit is not in the commentary either. */}
+        <span className="sr-only">{outcome(ball)}. </span>
+        {ball.freeHit && <span className="mr-1.5 font-semibold text-picked">Free hit</span>}
+        {ball.commentary ?? outcome(ball)}
       </p>
+      {ball.commentarySource === 'ai' && <AiTag />}
     </li>
   );
 }
 
-function Over({
-  group,
-  balls,
-  open,
-  onToggle,
-}: {
-  group: OverGroup;
-  balls: Ball[];
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const { score } = group.balls[0]!;
-  const id = `over-${group.key}`;
+/** The summary of an innings that has just ended: with its last over, and during the first over after it. */
+function summaryFor(live: Live, view: BallView, shown: OverGroup): { summary: InningsSummary; team: string } | null {
+  const newest = shown.balls[0]!;
+  const ended = newest.score.inningsEnded ? shown.innings : view.atLive && shown.innings === 2 && shown.over === 1 ? 1 : null;
+  const summary = ended && live.summaries.get(`${shown.runNo}.${ended}`);
+  if (!summary) return null;
+  return { summary, team: ended === shown.innings ? newest.score.battingTeam : newest.score.bowlingTeam };
+}
+
+/** Six balls and the recap fill the height there is, between 34 and 54 pixels each. More balls scroll. */
+const SIX_ROWS = 'desk:[--row:clamp(2.125rem,calc((100cqh-2rem)/6),3.375rem)]';
+
+function OverBalls({ over, summary }: { over: OverGroup; summary: ReturnType<typeof summaryFor> }) {
   return (
-    <li>
-      {/* Stays below the small scoreboard while its balls scroll by. */}
-      <h3 className="sticky top-13 z-10 border-y border-line bg-raised">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={onToggle}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 px-4 text-left"
-        >
-          <span className="flex items-center gap-2 font-score text-lg font-semibold">
-            <svg
-              viewBox="0 0 12 12"
-              aria-hidden="true"
-              className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`}
-            >
-              <path
-                d="M4 1.5 8.5 6 4 10.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {group.team}, over {group.over}
-          </span>
-          <span className="text-sm text-muted">
-            {score.runs}/{score.wickets}
-          </span>
-        </button>
-      </h3>
-      {isFinishedOver(group) && (
-        <p className="border-l-4 border-transparent py-2.5 pr-4 pl-3 text-sm" data-testid="recap">
-          <span className="text-muted">Over recap: </span>
-          {overRecap(group)}
+    <>
+      {isFinishedOver(over) && (
+        <p className="pt-0.5 text-sm text-muted low:pt-0" data-testid="recap">
+          <span className="sr-only">Over recap: </span>
+          {overRecap(over)}
         </p>
       )}
-      <ol id={id} hidden={!open} className="divide-y divide-line/60 border-t border-line/60">
-        {balls.map((ball) => (
+      {summary && <SummaryCard {...summary} />}
+      <ol data-testid="feed" className={SIX_ROWS}>
+        {over.balls.map((ball) => (
           <BallRow key={ball.seq} ball={ball} />
         ))}
       </ol>
-    </li>
+    </>
   );
 }
 
-/** Enough to scroll for a long time; more would make a phone slow. */
-const MAX_SHOWN = 1000;
-
-function EarlierBalls({ live }: { live: Live }) {
-  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const oldest = live.balls[0]?.seq ?? 1;
-  if (oldest === 1 || live.balls.length >= MAX_SHOWN) return null;
-  const load = async () => {
-    setState('loading');
-    setState(
-      await live.feed.loadEarlier().then(
-        () => 'idle' as const,
-        () => 'failed' as const,
-      ),
-    );
-  };
-  return (
-    <div className="px-4 py-4 text-center">
-      {state === 'failed' && <p role="alert">Earlier balls did not load.</p>}
-      <button
-        type="button"
-        disabled={state === 'loading'}
-        onClick={() => void load()}
-        className="min-h-11 cursor-pointer rounded-md border border-muted px-5 font-semibold disabled:opacity-60"
-      >
-        {state === 'loading' ? 'Loading…' : state === 'failed' ? 'Try again' : 'Show earlier balls'}
-      </button>
-    </div>
-  );
-}
-
-export function BallFeed({ live }: { live: Live }) {
-  const top = useRef<HTMLDivElement>(null);
-  /** The newest ball when the reader scrolled away, or null while following the top. */
-  const [heldAt, setHeldAt] = useState<number | null>(null);
-  const lastSeq = useRef(0);
-  useEffect(() => {
-    lastSeq.current = live.lastSeq;
-  }, [live.lastSeq]);
-
-  // Someone reading older balls must not have the list move under them.
-  useEffect(() => {
-    // The area reaches far below the screen. So this line only ever leaves it at the top, and
-    // a jump past it (End key, a fast flick) is noticed as well.
-    const observer = new IntersectionObserver(
-      ([entry]) => setHeldAt((held) => (entry!.isIntersecting ? null : (held ?? lastSeq.current))),
-      { rootMargin: `-${STICKY_BOARD_PX}px 0px 100000px 0px` },
-    );
-    if (top.current) observer.observe(top.current);
-    return () => observer.disconnect();
-  }, []);
-
-  const [filter, setFilter] = useState<Filter>('all');
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (key: string) =>
-    setClosed((keys) => {
-      const next = new Set(keys);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-
-  const shown = heldAt === null ? live.balls : live.balls.filter((b) => b.seq <= heldAt);
-  const waiting = heldAt === null ? 0 : live.lastSeq - heldAt;
-
-  // Overs keep all their balls for the totals; the filter only decides which are listed.
-  const overs = groupByOver(shown)
-    .map((group) => ({ group, balls: group.balls.filter((b) => matchesFilter(b, filter)) }))
-    .filter((o) => o.balls.length > 0);
+export function BallFeed({ live, view }: { live: Live; view: BallView }) {
+  const [filter, setFilter] = useState<Filter>('over');
+  const history = useWholeMatch(live);
+  // While older balls load, the first over may be only half here. Its total would be wrong.
+  const overs = history.state === 'ready' ? view.overs : view.overs.filter((g) => g.balls.at(-1)!.score.thisOver.length === 1);
+  const matching = overs.flatMap((g) => g.balls.toReversed().filter((b) => matchesFilter(b, filter))).reverse();
 
   return (
-    <section aria-labelledby="feed-title">
-      <h2 id="feed-title" className="px-4 pt-4 pb-2 font-score text-2xl font-bold">
-        Ball by ball
-      </h2>
-      <div
-        role="group"
-        aria-label="Filter balls"
-        className="flex gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none]"
-      >
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className="min-h-11 shrink-0 cursor-pointer rounded-full border border-line px-3.5 text-sm font-semibold text-muted transition-colors aria-pressed:border-marigold aria-pressed:bg-raised aria-pressed:text-ink"
-          >
-            {f.label}
-          </button>
-        ))}
+    <section aria-labelledby="feed-title" className="flex min-h-0 flex-1 flex-col px-5 pt-3 low:pt-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="feed-title" className="font-score text-2xl font-semibold">
+          Ball by ball
+        </h2>
+        <div role="group" aria-label="Filter balls" className="relative grid grid-cols-4 max-sm:-mx-2 max-sm:flex-1 max-sm:basis-full">
+          {/* All four are equally wide, so the highlight only has to move by its own width. */}
+          <span
+            aria-hidden="true"
+            data-testid="filter-highlight"
+            className="absolute inset-y-1 left-0 w-1/4 rounded-md bg-raised transition-transform duration-200 ease-out desk:inset-y-0"
+            style={{ transform: `translateX(${FILTERS.findIndex((f) => f.id === filter) * 100}%)` }}
+          />
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => setFilter(f.id)}
+              className="relative min-h-11 cursor-pointer rounded-md px-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink aria-pressed:text-ink sm:min-w-[5.25rem] desk:min-h-9"
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
-      {/* Once this line slides under the sticky scoreboard, the reader has left the top. */}
-      <div ref={top} aria-hidden="true" className="h-px" />
-      {waiting > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            setHeldAt(null);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="fixed bottom-5 left-1/2 z-20 min-h-11 -translate-x-1/2 cursor-pointer rounded-full bg-marigold px-5 font-semibold text-marigold-ink shadow-lg shadow-black/30"
-        >
-          {waiting === 1 ? '1 new ball' : `${waiting} new balls`}
-        </button>
-      )}
-      {shown.length > 0 ? (
+      {view.shown ? (
         <>
-          <ol data-testid="feed">
-            {overs.map(({ group, balls }) => {
-              const summary =
-                filter === 'all' &&
-                group.balls[0]!.score.inningsEnded &&
-                live.summaries.get(`${group.runNo}.${group.innings}`);
-              return (
-                <Fragment key={group.key}>
-                  {summary && <SummaryCard summary={summary} team={group.team} />}
-                  <Over group={group} balls={balls} open={!closed.has(group.key)} onToggle={() => toggle(group.key)} />
-                </Fragment>
-              );
-            })}
-          </ol>
-          {overs.length === 0 && (
-            <Notice
-              title={`No ${FILTERS.find((f) => f.id === filter)!.label.replace(/^[^A]/, (c) => c.toLowerCase())} in the balls loaded so far`}
-            />
+          <div className="@container mt-2.5 low:mt-0">
+            <OverChart overs={overs} shown={view.shown} onPick={(over) => (setFilter('over'), view.pickOver(over))} />
+          </div>
+          {history.state === 'failed' && (
+            <p role="alert" className="py-1 text-sm">
+              Earlier overs did not load.{' '}
+              <button type="button" onClick={history.retry} className="min-h-7 cursor-pointer underline">
+                Try again
+              </button>
+            </p>
           )}
-          <EarlierBalls live={live} />
+          {filter === 'over' ? (
+            <OverSlider overs={overs} view={view} catchingUp={live.status === 'connecting' || live.status === 'catching-up'}>
+              {(over) => <OverBalls over={over} summary={summaryFor(live, view, over)} />}
+            </OverSlider>
+          ) : (
+            <>
+              <div className="flex min-h-10 items-center gap-3 border-t border-line text-[0.9375rem] text-muted">
+                <h3 className="flex-1 font-normal">
+                  <strong className="font-semibold text-ink">{FILTERS.find((f) => f.id === filter)!.label}</strong> in this innings
+                </h3>
+                {!view.atLive && <BackToLive onClick={view.backToLive} />}
+                <span>{matching.length}</span>
+              </div>
+              {/* Focusable, because it scrolls: otherwise the keyboard cannot reach the last balls. */}
+              <div
+                key={filter}
+                tabIndex={0}
+                role="region"
+                aria-label={FILTERS.find((f) => f.id === filter)!.label}
+                className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 pb-3 [scrollbar-width:thin] focus-visible:-outline-offset-3"
+              >
+                <ol data-testid="feed">
+                  {matching.map((ball) => (
+                    <BallRow key={ball.seq} ball={ball} />
+                  ))}
+                </ol>
+                {matching.length === 0 && <Notice title="None in this innings yet" />}
+              </div>
+            </>
+          )}
         </>
       ) : live.status === 'reconnecting' ? (
         <Notice title="No connection" action="Try again" onAction={() => live.feed.wake()}>
@@ -248,7 +144,7 @@ export function BallFeed({ live }: { live: Live }) {
       ) : live.status === 'live' || live.status === 'polling' ? (
         <Notice title="No balls yet">They will appear here as soon as play starts.</Notice>
       ) : (
-        <div className="grid gap-3 p-4" role="status" aria-label="Loading balls">
+        <div className="grid gap-3 py-4" role="status" aria-label="Loading balls">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="skeleton h-11" />
           ))}

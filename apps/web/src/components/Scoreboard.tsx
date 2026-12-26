@@ -1,27 +1,27 @@
-import type { MatchSummary, Score } from '@krikbuzz/shared';
+import type { MatchSummary, Score, Scorecard } from '@krikbuzz/shared';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ballKind } from '../describe.js';
+import { ballKind, groupByOver } from '../describe.js';
 import type { LiveSnapshot, LiveStatus } from '../live/feed.js';
 import { savedTime } from '../offline/saved.js';
-import { RecentBalls } from './RecentBalls.js';
+import { ThisOver } from './ThisOver.js';
 import { WinBar } from './WinBar.js';
 
 type Match = Omit<MatchSummary, 'score'>;
 
 function statusLabel(status: LiveStatus, match: Match['status'] | undefined): { text: string; dot: string } {
-  const quiet = 'bg-muted';
+  const quiet = 'bg-current opacity-70';
   switch (status) {
     case 'connecting':
-      return { text: 'Connecting', dot: 'border-2 border-muted' };
+      return { text: 'Connecting', dot: 'border-2 border-current' };
     case 'reconnecting':
-      return { text: 'Reconnecting', dot: 'border-2 border-muted' };
+      return { text: 'Reconnecting', dot: 'border-2 border-current' };
     case 'catching-up':
       return { text: 'Catching up', dot: quiet };
     case 'live':
     case 'polling':
       if (match === 'completed') return { text: 'Finished', dot: quiet };
       if (match === 'upcoming') return { text: 'Not started', dot: quiet };
-      return { text: status === 'polling' ? 'Live (slower connection)' : 'Live', dot: 'bg-marigold' };
+      return { text: status === 'polling' ? 'Live (slower connection)' : 'Live', dot: 'bg-current' };
   }
 }
 
@@ -32,54 +32,134 @@ const Rolling = ({ children }: { children: string | number }) => (
   </span>
 );
 
-function Stat({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+const INNINGS = ['', 'First innings', 'Second innings'];
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <span className="whitespace-nowrap">
+    {label} <strong className="font-semibold">{children}</strong>
+  </span>
+);
+
+function RedBlock(props: { score: Score; teamName: string; card: Scorecard[number] | undefined; status: ReactNode }) {
+  const { score, card } = props;
+  const chasing = score.target !== null;
   return (
-    <div>
-      <dt className="text-xs text-muted">
-        <abbr title={title} className="no-underline">
-          {label}
-        </abbr>
-      </dt>
-      <dd className="font-score text-2xl leading-none font-semibold">{children}</dd>
+    <div className="flex flex-col bg-leather px-4 pt-3 pb-3.5 text-white lg:px-6 lg:pt-5 lg:pb-[1.125rem] low:pt-3 low:pb-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 truncate text-lg leading-6 font-semibold">{props.teamName}</p>
+        <div className="shrink-0 text-right text-sm">
+          <p className="text-[0.9375rem] leading-6 font-semibold">{INNINGS[score.innings]}</p>
+          {props.status}
+        </div>
+      </div>
+      <p className="-mt-3 flex items-baseline gap-3.5 font-score lg:-mt-3.5 low:-mt-4">
+        <span className="text-[5.5rem] leading-[0.95] font-bold tracking-[-0.01em] lg:text-[6.9rem] low:text-[5.4rem]">
+          <span data-testid="runs">
+            <Rolling>{score.runs}</Rolling>
+          </span>
+          /<Rolling>{score.wickets}</Rolling>
+        </span>
+        <span className="text-[1.625rem] font-semibold whitespace-nowrap">{score.overs} ov</span>
+      </p>
+      <p className="mt-auto flex flex-wrap gap-x-5 text-[0.9375rem] max-[85rem]:gap-x-3.5 max-[85rem]:text-sm leading-5">
+        {score.result ? (
+          <strong className="font-semibold">{score.result}</strong>
+        ) : chasing ? (
+          <>
+            <strong className="font-semibold">
+              Need {score.runsNeeded} from {score.ballsLeft} balls
+            </strong>
+            <Fact label="Target">{score.target}</Fact>
+            <Fact label="CRR">{score.runRate}</Fact>
+            <Fact label="RRR">{score.requiredRate ?? '–'}</Fact>
+          </>
+        ) : (
+          <>
+            {score.inningsEnded && <strong className="font-semibold">Innings over</strong>}
+            <Fact label="Run rate">{score.runRate}</Fact>
+            {card && !score.inningsEnded && (
+              <span className="whitespace-nowrap">
+                Partnership <strong className="font-semibold">{card.partnership.runs}</strong> ({card.partnership.balls})
+              </span>
+            )}
+          </>
+        )}
+      </p>
     </div>
   );
 }
 
-function PlayerCard(props: {
-  role: string;
-  name: string;
-  main: string;
-  detail: string;
-  onStrike?: boolean;
-  wide?: boolean;
-}) {
+/** Runs and balls come with every ball. The other columns are in the scorecard, which follows a moment later. */
+function Crease({ score, card }: { score: Score; card: Scorecard[number] | undefined }) {
+  const playing = !score.result && !score.inningsEnded;
+  const { bowler } = score;
+  const economy = card?.bowling.find((b) => b.name === bowler?.name)?.economy;
+  const cell = 'w-12 text-right font-normal max-[85rem]:w-9 max-lg:w-8';
   return (
-    <li
-      className={`min-w-0 rounded-xl bg-raised px-3 py-2 ${props.wide ? 'col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:block' : ''}`}
-    >
-      <div className="min-w-0">
-        <p className="text-xs text-muted">{props.role}</p>
-        <p className="truncate text-sm font-semibold" title={props.name}>
-          {props.name}
-        </p>
-      </div>
-      <p className="mt-0.5 flex shrink-0 items-baseline gap-1.5">
-        <span className="font-score text-2xl leading-none font-bold">{props.main}</span>
-        <span className="text-sm text-muted">{props.detail}</span>
-        {props.onStrike && (
-          <span className="ml-auto self-center rounded-full bg-marigold px-2 text-xs font-semibold text-marigold-ink">
-            Strike
+    <div className="px-4 py-3 lg:px-7 max-[85rem]:px-5 lg:pt-[1.1rem] low:pt-2 low:pb-2">
+      <table className="w-full">
+        <caption className="sr-only">At the crease</caption>
+        <thead className="text-sm text-muted">
+          <tr className="h-7 border-b border-line">
+            <th scope="col" className="text-left font-normal whitespace-nowrap">
+              <span aria-hidden="true">At the crease</span>
+              <span className="sr-only">Batter</span>
+            </th>
+            {['R', 'B', '4s', '6s'].map((c) => (
+              <th key={c} scope="col" className={cell}>
+                {c}
+              </th>
+            ))}
+            <th scope="col" className="w-[4.25rem] pr-1.5 text-right font-normal max-lg:hidden">
+              SR
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {[score.striker, score.nonStriker].map((b, i) => {
+            const more = card?.batting.find((x) => x.name === b.name);
+            return (
+              <tr key={b.name} className="h-[2.75rem] low:h-9 border-line not-last:border-b">
+                <th scope="row" className="max-w-0 text-left text-lg max-[85rem]:text-[1.0625rem] font-semibold">
+                  <span className="flex items-center gap-2.5">
+                    <span className="truncate" title={b.name}>
+                      {b.name}
+                    </span>
+                    {i === 0 && playing && (
+                      <span className="shrink-0 rounded bg-marigold px-1.5 text-[0.8125rem] leading-[1.1875rem] text-marigold-ink">Strike</span>
+                    )}
+                  </span>
+                </th>
+                <td className="text-right text-[1.375rem] font-semibold">{b.runs}</td>
+                <td className={cell}>{b.balls}</td>
+                <td className={cell}>{more?.fours ?? '–'}</td>
+                <td className={cell}>{more?.sixes ?? '–'}</td>
+                <td className="pr-1.5 text-right max-lg:hidden">{more?.strikeRate ?? '–'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {bowler && (
+        <p className="mt-1.5 low:mt-0 flex items-baseline justify-between gap-3 border-t border-line pt-2 low:pt-1 text-[0.9375rem] text-muted">
+          <span className="min-w-0 truncate">
+            Bowling <strong className="ml-0.5 text-lg font-semibold text-ink max-[85rem]:text-base">{bowler.name}</strong>
           </span>
-        )}
-      </p>
-    </li>
+          <span className="shrink-0">
+            <strong className="text-lg font-semibold text-ink">
+              {bowler.wickets}/{bowler.runs}
+            </strong>{' '}
+            in {bowler.overs} ov<span className="max-sm:hidden">ers</span>
+            {economy && (
+              <span className="max-lg:hidden">
+                , econ<span className="max-[85rem]:hidden">omy</span> {economy}
+              </span>
+            )}
+          </span>
+        </p>
+      )}
+    </div>
   );
-}
-
-function situation(score: Score): string {
-  if (score.result) return score.result;
-  if (score.target === null) return score.inningsEnded ? 'Innings over' : 'First innings';
-  return `Need ${score.runsNeeded} from ${score.ballsLeft} balls`;
 }
 
 const GLOW: Partial<Record<ReturnType<typeof ballKind>, string>> = {
@@ -88,13 +168,20 @@ const GLOW: Partial<Record<ReturnType<typeof ballKind>, string>> = {
   wicket: 'var(--color-wicket)',
 };
 
-export function Scoreboard({ live, match }: { live: LiveSnapshot; match: Match | undefined }) {
+interface Props {
+  live: LiveSnapshot;
+  match: Match | undefined;
+  scorecard: Scorecard | undefined;
+}
+
+export function Scoreboard({ live, match, scorecard }: Props) {
   const { score, status, viewers } = live;
   const label = statusLabel(status, match?.status);
   const lastBall = live.balls.at(-1);
   const isLive = status === 'live' || status === 'polling';
   const glow = isLive && match?.status !== 'completed' && lastBall ? GLOW[ballKind(lastBall)] : undefined;
   const teamName = (short: string) => match?.teams.find((t) => t.short === short)?.name ?? short;
+  const card = scorecard?.find((i) => i.innings === score?.innings);
 
   const hero = useRef<HTMLElement>(null);
   const [away, setAway] = useState(false);
@@ -104,22 +191,33 @@ export function Scoreboard({ live, match }: { live: LiveSnapshot; match: Match |
     return () => observer.disconnect();
   }, []);
 
+  const statusLine = (
+    <div className="flex flex-wrap items-center justify-end gap-x-3">
+      <p data-testid="live-status" data-status={status} className="flex items-center gap-1.5">
+        <span aria-hidden="true" className={`size-2 rounded-full ${label.dot}`} />
+        {label.text}
+        {status === 'reconnecting' && lastBall && <span>· last ball {savedTime(lastBall.ts)}</span>}
+      </p>
+      {viewers !== null && <p>{viewers} watching</p>}
+    </div>
+  );
+
   return (
     <>
       {/* Repeats what the hero says, so it is only for the eye. */}
       <div
         aria-hidden="true"
         data-testid="mini-score"
-        className={`fixed inset-x-0 top-0 z-20 border-b border-line bg-card/95 backdrop-blur-sm transition-transform duration-200 ${away && score ? 'shadow-lg shadow-black/20' : '-translate-y-full'}`}
+        className={`fixed inset-x-0 top-0 z-20 bg-leather text-white transition-transform duration-200 ${away && score ? 'shadow-lg shadow-black/20' : '-translate-y-full'}`}
       >
         {score && (
-          <p className="mx-auto flex h-13 max-w-6xl items-center gap-2.5 px-4 font-score text-xl font-semibold lg:px-6">
+          <p className="mx-auto flex h-13 max-w-[97.5rem] items-center gap-2.5 px-4 font-score text-xl font-semibold lg:px-7">
             <span className={`size-2.5 shrink-0 rounded-full ${label.dot}`} />
-            <span className="text-muted">{score.battingTeam}</span>
+            <span>{score.battingTeam}</span>
             <span className="text-2xl font-bold">
               {score.runs}/{score.wickets}
             </span>
-            <span className="text-muted">({score.overs})</span>
+            <span>({score.overs})</span>
             <span className="ml-auto truncate font-sans text-sm">
               {score.result
                 ? 'Finished'
@@ -131,111 +229,36 @@ export function Scoreboard({ live, match }: { live: LiveSnapshot; match: Match |
         )}
       </div>
 
-      <section
-        ref={hero}
-        aria-label="Scoreboard"
-        className="relative overflow-hidden rounded-2xl border border-line bg-card px-4 pt-3.5 pb-2"
-      >
+      <section ref={hero} aria-label="Scoreboard" className="relative shrink-0 overflow-hidden rounded-[10px] bg-card">
+        {score ? (
+          <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:min-h-[12.125rem] low:min-h-0 lg:grid-cols-[minmax(0,477fr)_minmax(0,541fr)_minmax(0,366fr)]">
+            <RedBlock score={score} teamName={teamName(score.battingTeam)} card={card} status={statusLine} />
+            <Crease score={score} card={card} />
+            <div className="flex flex-col border-line px-4 pb-3.5 max-lg:border-t max-lg:pt-3 md:max-lg:col-span-2 md:max-lg:flex-row md:max-lg:gap-10 md:max-lg:*:flex-1 lg:border-l lg:px-6 lg:pt-[1.1rem] lg:pb-4 low:pt-2 low:pb-3">
+              <ThisOver over={groupByOver(live.balls)[0] ?? null} freeHit={score.freeHit && !score.result} ended={score.inningsEnded || score.result !== null} />
+              <div className="mt-auto">{match && !score.result && <WinBar score={score} oversPerInnings={match.oversPerInnings} />}</div>
+            </div>
+          </div>
+        ) : status === 'connecting' ? (
+          // As high as the real one, so that the tabs do not move away from a finger when it arrives.
+          <div className="grid h-[33.75rem] content-start gap-3 p-6 md:h-[19.3rem] lg:h-[12.125rem] low:h-[10.625rem]">
+            <div className="w-fit">{statusLine}</div>
+            <div className="skeleton h-16 w-2/5" aria-hidden="true" />
+            <div className="skeleton h-4 w-1/4" aria-hidden="true" />
+          </div>
+        ) : (
+          <div className="p-6">
+            <div className="w-fit">{statusLine}</div>
+            <p className="pt-3 text-muted">No ball has been bowled yet.</p>
+          </div>
+        )}
         {glow && (
           <div
             key={lastBall!.seq}
             aria-hidden="true"
-            className="glow pointer-events-none absolute inset-0 animate-glow rounded-2xl opacity-0"
+            className="glow pointer-events-none absolute inset-0 animate-glow rounded-[10px] opacity-0"
             style={{ '--glow': glow } as CSSProperties}
           />
-        )}
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <p data-testid="live-status" data-status={status} className="flex items-center gap-2 font-semibold">
-            <span aria-hidden="true" className={`size-2.5 rounded-full ${label.dot}`} />
-            {label.text}
-            {status === 'reconnecting' && lastBall && (
-              <span className="font-normal text-muted">Last ball {savedTime(lastBall.ts)}</span>
-            )}
-          </p>
-          {viewers !== null && <p className="text-muted">{viewers === 1 ? '1 watching' : `${viewers} watching`}</p>}
-        </div>
-
-        {score ? (
-          <>
-            <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-10">
-              <div>
-                <div className="mt-3 flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-muted">{teamName(score.battingTeam)}</p>
-                    <p className="mt-0.5 flex items-baseline gap-2 font-score">
-                      <span className="text-6xl leading-[0.9] font-bold sm:text-7xl">
-                        <span data-testid="runs">
-                          <Rolling>{score.runs}</Rolling>
-                        </span>
-                        /<Rolling>{score.wickets}</Rolling>
-                      </span>
-                      <span className="text-xl font-semibold whitespace-nowrap text-muted">{score.overs} ov</span>
-                    </p>
-                  </div>
-                  <dl className="flex shrink-0 gap-4 text-right">
-                    <Stat label="CRR" title="Current run rate">
-                      {score.runRate}
-                    </Stat>
-                    {score.target !== null && !score.result && (
-                      <Stat label="RRR" title="Required run rate">
-                        {score.requiredRate ?? '–'}
-                      </Stat>
-                    )}
-                  </dl>
-                </div>
-                <p className="mt-2 font-semibold">
-                  {situation(score)}
-                  {score.target !== null && <span className="font-normal text-muted"> · Target {score.target}</span>}
-                  {score.freeHit && !score.result && (
-                    <span className="ml-2 rounded-full bg-marigold px-2 py-0.5 text-sm text-marigold-ink">
-                      Free hit
-                    </span>
-                  )}
-                </p>
-                {match && !score.result && (
-                  <div className="mt-3">
-                    <WinBar score={score} oversPerInnings={match.oversPerInnings} />
-                  </div>
-                )}
-              </div>
-              <div>
-                <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="In the middle">
-                  {[score.striker, score.nonStriker].map((b, i) => (
-                    <PlayerCard
-                      key={b.name}
-                      role="Batter"
-                      name={b.name}
-                      main={String(b.runs)}
-                      detail={`(${b.balls})`}
-                      onStrike={i === 0 && !score.result && !score.inningsEnded}
-                    />
-                  ))}
-                  {score.bowler && (
-                    <PlayerCard
-                      role="Bowler"
-                      name={score.bowler.name}
-                      main={`${score.bowler.wickets}/${score.bowler.runs}`}
-                      detail={`${score.bowler.overs} ov`}
-                      wide
-                    />
-                  )}
-                </ul>
-                <div className="mt-2">
-                  <RecentBalls balls={live.balls} />
-                </div>
-              </div>
-            </div>
-            <div className="seam -mx-4 -mb-2 text-marigold/60 lg:mt-4" aria-hidden="true" />
-          </>
-        ) : status === 'connecting' ? (
-          <div className="mt-4 mb-3 grid gap-3" aria-hidden="true">
-            <div className="skeleton h-14 w-3/5" />
-            <div className="skeleton h-4 w-2/5" />
-            <div className="skeleton h-16" />
-            <div className="skeleton h-9" />
-          </div>
-        ) : (
-          <p className="py-5 text-muted">No ball has been bowled yet.</p>
         )}
       </section>
     </>

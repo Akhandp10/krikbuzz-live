@@ -17,17 +17,20 @@ export function MatchNav({ current }: { current: string }) {
     refetchInterval: 60_000,
   });
   return (
-    <nav aria-label="Matches" className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none]">
+    <nav
+      aria-label="Matches"
+      className="flex min-w-0 flex-1 gap-7 self-stretch overflow-x-auto [scrollbar-width:none] max-lg:order-last max-lg:-mx-3 max-lg:basis-full max-lg:gap-5 max-lg:px-3"
+    >
       {data?.map((m) => (
         <a
           key={m.id}
           href={matchHref(m.id)}
           onClick={followLink}
           aria-current={m.id === current ? 'page' : undefined}
-          className="flex min-h-11 max-w-[17rem] shrink-0 snap-start items-center gap-2 rounded-full border border-line bg-card px-4 text-sm transition-colors aria-[current=page]:border-marigold aria-[current=page]:bg-raised"
+          className="group flex min-h-11 shrink-0 items-center gap-2 border-b-3 border-transparent pt-[3px] text-[0.9375rem] whitespace-nowrap focus-visible:-outline-offset-3 aria-[current=page]:border-marigold"
         >
-          <span className="font-score text-lg font-semibold whitespace-nowrap">{m.teams.map((t) => t.short).join(' v ')}</span>
-          <span className="truncate text-muted">{subtitle(m)}</span>
+          <span className="font-semibold">{m.teams.map((t) => t.short).join(' v ')}</span>
+          <span className={m.status === 'live' ? 'text-picked' : 'text-muted'}>{subtitle(m)}</span>
         </a>
       ))}
       {!data &&
@@ -36,7 +39,7 @@ export function MatchNav({ current }: { current: string }) {
             Matches did not load. Try again
           </button>
         ) : (
-          [1, 2, 3].map((i) => <div key={i} className="skeleton h-11 w-36 shrink-0 rounded-full" aria-hidden="true" />)
+          [1, 2, 3].map((i) => <div key={i} className="skeleton my-auto h-6 w-36 shrink-0" aria-hidden="true" />)
         ))}
     </nav>
   );

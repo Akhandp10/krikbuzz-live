@@ -18,6 +18,7 @@ import { useLiveFeed } from './live/useLiveFeed.js';
 import { OfflineMatch } from './offline/OfflineMatch.js';
 import { loadMatch, saveMatch } from './offline/saved.js';
 import { followLink, useMatchId } from './route.js';
+import { useBallView } from './view.js';
 
 const TABS = [
   { id: 'live', label: 'Live' },
@@ -46,6 +47,7 @@ function MatchView({ matchId }: { matchId: string }) {
   const wide = useIsWide();
   const [chosen, setTab] = useState<Tab>('live');
   const tab: Tab = wide && chosen === 'live' ? 'scorecard' : chosen;
+  const view = useBallView(live.balls);
   const client = useQueryClient();
   const details = useQuery({
     queryKey: ['match', matchId],
@@ -62,6 +64,12 @@ function MatchView({ matchId }: { matchId: string }) {
   useEffect(() => {
     void client.invalidateQueries({ queryKey: ['match', matchId] });
   }, [client, matchId, result, started]);
+
+  // The scorecard changes with every ball, and the scoreboard shows parts of it.
+  useEffect(() => {
+    // The default (cancelRefetch) would restart a slow request on every ball and never finish it.
+    if (live.lastSeq > 0) void client.invalidateQueries({ queryKey: ['match', matchId] }, { cancelRefetch: false });
+  }, [client, matchId, live.lastSeq]);
 
   // The score in the tab title, for people watching while they work.
   const { score } = live;
@@ -93,18 +101,25 @@ function MatchView({ matchId }: { matchId: string }) {
     <>
       <Announcer live={live} />
       <AdminPanel matchId={matchId} match={details.data?.match} />
-      <Scoreboard live={live} match={details.data?.match} />
-      <div className="mt-3 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
+      <Scoreboard live={live} match={details.data?.match} scorecard={details.data?.scorecard} />
+      <div className="mt-3 lg:mt-4 low:mt-2.5 lg:grid lg:grid-cols-[minmax(0,560fr)_minmax(0,808fr)] lg:items-start lg:gap-4 low:gap-2.5 desk:min-h-0 desk:flex-1 desk:items-stretch">
         {wide && (
-          <div className="rounded-2xl border border-line bg-card">
-            <BallFeed live={live} />
+          <div className="flex min-h-0 flex-col rounded-[10px] bg-card">
+            <BallFeed live={live} view={view} />
           </div>
         )}
-        <div className="min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-col rounded-[10px] bg-card">
           <Tabs label="Show" tabs={TABS.filter((t) => !wide || t.id !== 'live')} value={tab} onChange={setTab} />
-          <div key={tab} className="mt-3 animate-enter rounded-2xl border border-line bg-card">
-            {tab === 'live' && <BallFeed live={live} />}
-            {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
+          <div
+            key={tab}
+            // Focusable where it scrolls: otherwise the keyboard cannot reach its end.
+            tabIndex={wide ? 0 : undefined}
+            role="region"
+            aria-label={TABS.find((t) => t.id === tab)!.label}
+            className="animate-enter [scrollbar-width:thin] focus-visible:-outline-offset-3 desk:min-h-0 desk:flex-1 desk:overflow-y-auto"
+          >
+            {tab === 'live' && <BallFeed live={live} view={view} />}
+            {tab === 'scorecard' && <ScorecardPanel matchId={matchId} view={view} />}
             {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
             {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
             {tab === 'ask' && <AskPanel matchId={matchId} live={live} />}
@@ -119,26 +134,28 @@ export function App() {
   const matchId = useMatchId();
   const { session, logout, withLogin } = useAuth();
   return (
-    <div className="mx-auto max-w-6xl px-3 pb-16 lg:px-6">
-      <header className="flex items-center justify-between gap-4 py-2">
-        <a href="/" onClick={followLink} className="flex min-h-11 items-center gap-2 font-score text-2xl font-bold">
-          <img src="/icon.svg" alt="" width="28" height="28" />
-          Krikbuzz Live
-        </a>
-        <div className="flex min-w-0 items-center gap-1 text-sm">
-          <ThemeButton />
-          {session && <span className="truncate text-muted">{session.user.name}</span>}
-          <button
-            type="button"
-            onClick={session ? logout : () => withLogin(async () => {})}
-            className="min-h-11 shrink-0 cursor-pointer px-2 underline underline-offset-4"
-          >
-            {session ? 'Log out' : 'Log in'}
-          </button>
+    <div className="flex flex-col pb-16 desk:h-dvh desk:pb-0">
+      <header className="shrink-0 border-b border-line">
+        <div className="mx-auto flex max-w-[97.5rem] flex-wrap items-center gap-x-1 px-3 lg:gap-x-9 lg:h-15 lg:flex-nowrap low:h-12 lg:px-7">
+          <a href="/" onClick={followLink} className="flex min-h-11 items-center gap-2.5 font-score text-[1.625rem] font-semibold whitespace-nowrap max-lg:mr-auto">
+            <img src="/icon.svg" alt="" width="27" height="27" />
+            Krikbuzz Live
+          </a>
+          <MatchNav current={matchId} />
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3 lg:gap-6">
+            <ThemeButton />
+            {session && <span className="truncate text-muted max-sm:hidden">{session.user.name}</span>}
+            <button
+              type="button"
+              onClick={session ? logout : () => withLogin(async () => {})}
+              className="min-h-11 shrink-0 cursor-pointer rounded-md border border-line px-3 font-semibold sm:px-[1.15rem] hover:border-muted lg:min-h-10"
+            >
+              {session ? 'Log out' : 'Log in'}
+            </button>
+          </div>
         </div>
       </header>
-      <MatchNav current={matchId} />
-      <main className="mt-2">
+      <main className="mx-auto flex w-full max-w-[97.5rem] flex-col px-3 pt-3 lg:px-7 lg:pt-4 low:pt-2.5 desk:min-h-0 desk:flex-1 desk:pb-5 low:pb-2.5">
         <MatchView key={matchId} matchId={matchId} />
       </main>
     </div>

@@ -99,7 +99,7 @@ export function overRecap(group: OverGroup): string {
 }
 
 export const FILTERS = [
-  { id: 'all', label: 'All' },
+  { id: 'over', label: 'By over' },
   { id: 'boundaries', label: 'Boundaries' },
   { id: 'wickets', label: 'Wickets' },
   { id: 'ai', label: 'AI lines' },

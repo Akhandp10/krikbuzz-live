@@ -83,11 +83,11 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
   }
 
   return (
-    <section aria-labelledby="chat-title" className="flex h-[max(24rem,calc(100dvh-9rem))] flex-col">
-      <h2 id="chat-title" className="px-4 pt-4 pb-2 font-score text-2xl font-bold">
+    <section aria-labelledby="chat-title" className="flex h-[max(24rem,calc(100dvh-9rem))] flex-col desk:h-full">
+      <h2 id="chat-title" className="px-4 pt-3 pb-2 font-score text-2xl font-semibold lg:px-6 desk:sr-only">
         Fan chat
       </h2>
-      <div className="relative min-h-0 flex-1 border-y border-line">
+      <div className="relative min-h-0 flex-1 border-y border-line desk:border-t-0">
         {messages.length > 0 ? (
           <ol
             ref={list}
@@ -98,7 +98,7 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
               const el = e.currentTarget;
               setFollowing(el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX);
             }}
-            className="h-full overflow-y-auto px-4 py-2"
+            className="h-full overflow-y-auto px-4 py-2 [scrollbar-width:thin] focus-visible:-outline-offset-3 lg:px-6"
           >
             {messages.map((m) => (
               <li key={m.id} className="py-1.5">
@@ -129,13 +129,13 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
         {!following && (
           <Button
             onClick={() => setFollowing(true)}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full shadow-lg shadow-black/30"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-lg shadow-black/30"
           >
             Latest messages
           </Button>
         )}
       </div>
-      <form ref={form} onSubmit={submit} className="p-4">
+      <form ref={form} onSubmit={submit} className="p-4 lg:px-6 low:py-2.5">
         {error && (
           <p role="alert" className="pb-2 font-semibold text-danger">
             {error}
@@ -150,14 +150,14 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
               placeholder="Say something about the match"
               autoComplete="off"
               aria-describedby="chat-left"
-              className="min-h-11 w-full rounded-xl border border-muted bg-page px-3 placeholder:text-muted"
+              className="min-h-11 w-full rounded-md border border-muted bg-page px-3 placeholder:text-muted"
             />
           </label>
           <Button type="submit" disabled={sending || left < 0 || !draft.trim()}>
             Send
           </Button>
         </div>
-        <p id="chat-left" className={`pt-1 text-sm ${left < 0 ? 'font-semibold text-danger' : 'text-muted'}`}>
+        <p id="chat-left" className={`pt-1 text-sm empty:hidden ${left < 0 ? 'font-semibold text-danger' : 'text-muted'}`}>
           {left > 40 ? '' : left < 0 ? `${-left} characters too long` : `${left} characters left`}
         </p>
       </form>

@@ -6,10 +6,10 @@ import { savedTime, type SavedMatch } from './saved.js';
 export function OfflineMatch({ saved, onRetry }: { saved: SavedMatch; onRetry: () => void }) {
   const { scoreboard, scorecard } = saved.details;
   return (
-    <section aria-labelledby="offline-title" className="rounded-2xl border border-line bg-card" data-testid="offline">
+    <section aria-labelledby="offline-title" className="rounded-[10px] bg-card desk:min-h-0 desk:overflow-y-auto" data-testid="offline">
       <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
         <div>
-          <h2 id="offline-title" className="font-score text-2xl font-bold">
+          <h2 id="offline-title" className="font-score text-2xl font-semibold">
             Saved scorecard
           </h2>
           <p>
@@ -26,7 +26,12 @@ export function OfflineMatch({ saved, onRetry }: { saved: SavedMatch; onRetry: (
         </p>
       )}
       {[...scorecard].reverse().map((i) => (
-        <InningsCard key={i.innings} innings={i} finished={scoreboard?.result != null} />
+        <article key={i.innings} className="px-4 pt-3 pb-5 lg:px-6">
+          <h3 className="pb-1 font-score text-xl font-semibold">
+            {i.team} {i.runs}/{i.wickets} <span className="text-muted">({i.overs})</span>
+          </h3>
+          <InningsCard innings={i} finished={scoreboard?.result != null} />
+        </article>
       ))}
     </section>
   );

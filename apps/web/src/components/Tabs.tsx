@@ -1,25 +1,19 @@
-/** Pill switch. The marked pill slides to its new place. */
+/** Plain tabs. The chosen one has a line under it as well as a brighter colour. */
 export function Tabs<T extends string>(props: {
   label: string;
   tabs: readonly { id: T; label: string }[];
   value: T;
   onChange: (id: T) => void;
 }) {
-  const index = props.tabs.findIndex((t) => t.id === props.value);
   return (
-    <div role="group" aria-label={props.label} className="relative flex rounded-full border border-line bg-card p-1">
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-1 left-1 rounded-full bg-raised transition-transform duration-200 ease-out"
-        style={{ width: `calc((100% - 0.5rem) / ${props.tabs.length})`, transform: `translateX(${index * 100}%)` }}
-      />
+    <div role="group" aria-label={props.label} className="flex border-b border-line max-lg:justify-between max-lg:px-1 lg:gap-7 lg:px-6">
       {props.tabs.map((t) => (
         <button
           key={t.id}
           type="button"
           aria-pressed={t.id === props.value}
           onClick={() => props.onChange(t.id)}
-          className="relative min-h-11 min-w-0 flex-1 cursor-pointer rounded-full text-[0.84rem] font-semibold text-muted transition-colors aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-marigold aria-pressed:decoration-2 aria-pressed:underline-offset-[6px] sm:text-base"
+          className="-mb-px min-h-[3.25rem] low:min-h-10.5 cursor-pointer border-b-3 border-transparent px-2 font-semibold text-muted transition-colors hover:text-ink aria-pressed:border-marigold aria-pressed:text-ink lg:px-0"
         >
           {t.label}
         </button>

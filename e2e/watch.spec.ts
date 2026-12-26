@@ -3,15 +3,24 @@ import { expect, test } from './helpers.js';
 
 const status = (page: Page) => page.getByTestId('live-status');
 const isLive = (page: Page) => expect(status(page)).toHaveAttribute('data-status', 'live');
-/** Balls on screen, newest first. */
+/** Balls of the over on screen, newest first. */
 const seqs = (page: Page) =>
-  page.locator('[data-seq]').evaluateAll((rows) => rows.map((r) => Number(r.getAttribute('data-seq'))));
+  page.locator('[data-current] [data-seq]').evaluateAll((rows) => rows.map((r) => Number(r.getAttribute('data-seq'))));
 const newest = async (page: Page) => (await seqs(page))[0] ?? 0;
 
+/** Goes through every over of this innings: together they have to be one row of numbers without a gap. */
 async function expectNoHoles(page: Page) {
-  const shown = await seqs(page);
+  const overs = page.getByTestId('over-chart').getByRole('button');
+  const shown: number[] = [];
+  for (const over of await overs.evaluateAll((els) => els.map((el) => el.getAttribute('data-over')))) {
+    await page.locator(`[data-testid=over-chart] [data-over="${over}"]`).click();
+    await expect(page.locator('[data-current]')).toHaveAttribute('aria-label', `Balls of over ${over}`);
+    shown.push(...(await seqs(page)).reverse());
+  }
   expect(shown.length).toBeGreaterThan(0);
-  expect(shown).toEqual(shown.map((_, i) => shown[0]! - i));
+  expect(shown).toEqual(shown.map((_, i) => shown[0]! + i));
+  const back = page.getByRole('button', { name: 'Back to live' });
+  if (await back.isVisible()) await back.click();
 }
 
 test('watch without an account: score, feed and new balls, with a clean console', async ({ page }) => {
@@ -68,23 +77,6 @@ test('going offline says so and keeps the score; coming back recovers', async ({
   await expectNoHoles(page);
 });
 
-test('scrolling down holds the list and offers the new balls', async ({ page }) => {
-  await page.goto('/match/demo');
-  await isLive(page);
-  // Needs enough history to scroll.
-  await expect.poll(async () => (await seqs(page)).length, { timeout: 30_000 }).toBeGreaterThan(12);
-  // Past the top of the feed, which starts below the scoreboard.
-  await page.getByTestId('feed').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + 200));
-  const button = page.getByRole('button', { name: /new ball/ });
-  await expect(button).toBeVisible();
-  const held = await newest(page);
-  await page.waitForTimeout(3_000);
-  expect(await newest(page)).toBe(held);
-  await button.click();
-  await expect.poll(() => newest(page)).toBeGreaterThan(held);
-  await expect(button).toBeHidden();
-});
-
 test('scorecard tab, match switching by keyboard, and an unknown match', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Scorecard' }).click();
@@ -113,15 +105,26 @@ test('a failed first load explains itself and recovers', async ({ page }) => {
   await isLive(page);
 });
 
-test('nothing overflows sideways at 360px, on either tab', async ({ page }) => {
-  await page.goto('/match/falcons-comets');
-  await isLive(page);
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(await overflow()).toBeLessThanOrEqual(0);
-  await page.getByRole('button', { name: 'Scorecard' }).click();
-  await expect(page.getByRole('table').first()).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
-});
+for (const [width, height, oneScreen] of [[360, 740, false], [768, 1024, false], [720, 450, false], [1280, 720, true], [1440, 900, true]] as const) {
+  test(`at ${width}x${height} nothing overflows, and the page ${oneScreen ? 'fits one screen' : 'scrolls'}`, async ({ page }) => {
+    await page.setViewportSize({ width, height }); // 720x450 is 1440x900 zoomed to 200%.
+    await page.goto('/match/falcons-comets');
+    await expect(status(page)).toHaveText('Finished');
+    for (const tab of ['Scorecard', 'Predict', 'Chat', 'Ask']) {
+      await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: tab }).click();
+      await page.waitForTimeout(250);
+      const over = await page.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight }));
+      expect(over.x, tab).toBeLessThanOrEqual(0);
+      if (oneScreen) expect(over.y, tab).toBe(0);
+    }
+    // Whatever does not fit has to be reachable by scrolling the page.
+    if (!oneScreen) {
+      const end = page.getByRole('button', { name: 'Ask', exact: true }).last();
+      await end.scrollIntoViewIfNeeded();
+      await expect(end).toBeInViewport();
+    }
+  });
+}
 
 test('with WebSockets blocked the match goes on over REST, and returns to the socket when it can', async ({ page }) => {
   test.setTimeout(80_000);

@@ -80,6 +80,13 @@ predictions are stored with a `run_no`.
   3 seconds and shows "Live (slower connection)". It keeps trying the socket. Both ways go through the same
   `lastSeq + 1` rule, so switching between them cannot skip or repeat a ball.
 
+## The match page
+
+From 1200 by 576 pixels everything fits one screen and each panel scrolls inside itself. Smaller windows, and zooming to 200%, use normal
+page scroll with tabs. `apps/web/src/view.ts` holds which innings and over the reader looks at, so the chart, the over slider and the
+scorecard always agree. It follows the live over until the reader picks another one, or scrolls down in it. The feed starts with 60 balls;
+the page then asks for the rest of this match over REST, because the chart needs every over.
+
 ## Offline
 
 `apps/web/src/sw.js` stores the app itself (page, scripts, fonts, icons), so it opens without a network. It never touches

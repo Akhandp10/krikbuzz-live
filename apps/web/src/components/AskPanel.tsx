@@ -62,17 +62,17 @@ export function AskPanel({ matchId, live }: { matchId: string; live: LiveSnapsho
   }
 
   return (
-    <section aria-labelledby="ask-title" className="flex h-[max(26rem,calc(100dvh-9rem))] flex-col">
-      <h2 id="ask-title" className="px-4 pt-4 font-score text-2xl font-bold">
+    <section aria-labelledby="ask-title" className="flex h-[max(26rem,calc(100dvh-9rem))] flex-col desk:h-full">
+      <h2 id="ask-title" className="px-4 pt-3 font-score text-2xl font-semibold lg:px-6 desk:sr-only">
         Ask the match
       </h2>
-      <p className="px-4 pb-3 text-sm text-muted">In English or Hinglish. Answers come only from this match’s data.</p>
+      <p className="px-4 pb-3 text-sm text-muted lg:px-6 desk:pt-3 low:py-2">In English or Hinglish. Answers come only from this match’s data.</p>
       <div
         ref={list}
         tabIndex={0}
         role="region"
         aria-label="Questions and answers"
-        className="min-h-0 flex-1 overflow-y-auto border-y border-line px-4 py-3"
+        className="min-h-0 flex-1 overflow-y-auto border-y border-line px-4 py-3 [scrollbar-width:thin] focus-visible:-outline-offset-3 lg:px-6"
       >
         {entries.length === 0 && (
           <p className="py-6 text-center text-muted">
@@ -82,11 +82,11 @@ export function AskPanel({ matchId, live }: { matchId: string; live: LiveSnapsho
         <ol data-testid="answers" aria-live="polite" className="grid gap-4">
           {entries.map(({ id, question, reply }) => (
             <li key={id} className="grid animate-enter gap-1.5">
-              <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-marigold px-3.5 py-2 [overflow-wrap:anywhere] text-marigold-ink">
+              <p className="ml-auto max-w-[85%] rounded-lg rounded-br-sm bg-marigold px-3.5 py-2 [overflow-wrap:anywhere] text-marigold-ink">
                 <span className="sr-only">You asked: </span>
                 {question}
               </p>
-              <div className="mr-auto max-w-[92%] rounded-2xl rounded-bl-sm bg-raised px-3.5 py-2">
+              <div className="mr-auto max-w-[92%] rounded-lg rounded-bl-sm bg-raised px-3.5 py-2">
                 {reply === null ? (
                   <p className="text-muted">Looking it up…</p>
                 ) : 'error' in reply ? (
@@ -105,7 +105,7 @@ export function AskPanel({ matchId, live }: { matchId: string; live: LiveSnapsho
       <div
         role="group"
         aria-label="Suggested questions"
-        className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]"
+        className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none] lg:px-6 low:pt-2"
       >
         {suggestQuestions(live.score).map((q) => (
           <button
@@ -113,14 +113,14 @@ export function AskPanel({ matchId, live }: { matchId: string; live: LiveSnapsho
             type="button"
             disabled={busy}
             onClick={() => void ask(q)}
-            className="min-h-11 shrink-0 cursor-pointer rounded-full border border-line bg-raised px-4 text-sm whitespace-nowrap disabled:opacity-60"
+            className="min-h-11 shrink-0 cursor-pointer rounded-md bg-raised px-3.5 text-sm whitespace-nowrap focus-visible:-outline-offset-2 desk:min-h-9 disabled:opacity-60"
           >
             {q}
           </button>
         ))}
       </div>
       <form
-        className="flex gap-2 p-4"
+        className="flex gap-2 p-4 lg:px-6 low:py-2.5"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           void ask(draft);
@@ -134,7 +134,7 @@ export function AskPanel({ matchId, live }: { matchId: string; live: LiveSnapsho
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Your question"
             autoComplete="off"
-            className="min-h-11 w-full rounded-xl border border-muted bg-page px-4 placeholder:text-muted"
+            className="min-h-11 w-full rounded-md border border-muted bg-page px-3 placeholder:text-muted"
           />
         </label>
         <Button type="submit" disabled={busy || !draft.trim()}>

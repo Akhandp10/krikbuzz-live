@@ -3,22 +3,22 @@ import { ballKind, mark, type BallKind } from '../describe.js';
 
 /** Shape, colour and text all differ, so no single one has to be seen. */
 const LOOK: Record<BallKind, string> = {
-  wicket: 'rounded-[4px] bg-wicket text-white',
+  wicket: 'rounded-[5px] bg-wicket text-white',
   six: 'hexagon bg-six text-six-ink',
-  four: 'rounded-xl bg-four text-four-ink',
-  extra: 'rounded-full border border-dashed border-muted',
-  runs: 'rounded-full border border-muted',
-  dot: 'rounded-full border border-line text-muted',
+  four: 'rounded-[5px] bg-four text-four-ink',
+  extra: 'rounded-full border-2 border-muted',
+  runs: 'rounded-full bg-ball text-ball-ink',
+  dot: 'rounded-full bg-dot',
 };
-const SIZE = { small: 'size-7 text-sm', normal: 'size-9 text-base' };
 
-export function BallBadge({ ball, size = 'normal' }: { ball: Ball; size?: keyof typeof SIZE }) {
+export function BallBadge({ ball, className = 'size-8' }: { ball: Ball; className?: string }) {
+  const text = mark(ball);
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center font-score leading-none font-bold ${SIZE[size]} ${LOOK[ballKind(ball)]}`}
+      className={`grid shrink-0 place-items-center leading-none font-semibold ${text.length > 2 ? 'font-score text-[0.8125rem]' : 'text-sm'} ${className} ${LOOK[ballKind(ball)]}`}
     >
-      {mark(ball)}
+      {text}
     </span>
   );
 }

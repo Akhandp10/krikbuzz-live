@@ -62,5 +62,5 @@ test('filters', () => {
   expect(all.map((b) => matchesFilter(b, 'boundaries'))).toEqual([true, false, false]);
   expect(all.map((b) => matchesFilter(b, 'wickets'))).toEqual([false, true, false]);
   expect(all.map((b) => matchesFilter(b, 'ai'))).toEqual([false, false, true]);
-  expect(all.every((b) => matchesFilter(b, 'all'))).toBe(true);
+  expect(all.every((b) => matchesFilter(b, 'over'))).toBe(true);
 });

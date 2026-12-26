@@ -25,7 +25,7 @@ function OpenOver(props: { slot: Slot; live: Live; mine: Prediction | undefined;
   const { slot, mine } = props;
   const nextInnings = slot.over === 1 && slot.innings !== props.live.score?.innings;
   return (
-    <fieldset className="px-4 pt-3 pb-4" disabled={props.busy || mine !== undefined}>
+    <fieldset className="px-4 pt-3 pb-4 lg:px-0 low:pt-2 low:pb-2.5" disabled={props.busy || mine !== undefined}>
       <legend className="float-left w-full font-score text-xl font-semibold">
         {nextInnings ? 'Next innings, over 1' : `Over ${slot.over}`}
       </legend>
@@ -40,7 +40,7 @@ function OpenOver(props: { slot: Slot; live: Live; mine: Prediction | undefined;
             aria-pressed={mine?.bucket === b}
             aria-label={`${LABEL[b]} runs in ${nextInnings ? 'over 1 of the next innings' : `over ${slot.over}`}`}
             onClick={() => props.onPick(b)}
-            className="min-h-16 cursor-pointer rounded-lg border-2 border-ink font-score text-2xl font-bold disabled:cursor-default disabled:border-line disabled:text-muted aria-pressed:border-marigold aria-pressed:bg-marigold aria-pressed:text-marigold-ink"
+            className="min-h-16 cursor-pointer rounded-md border-2 border-muted font-score text-2xl font-semibold hover:border-ink low:min-h-12 disabled:cursor-default disabled:border-line disabled:text-muted aria-pressed:border-marigold aria-pressed:bg-marigold aria-pressed:text-marigold-ink"
           >
             {LABEL[b]}
           </button>
@@ -54,7 +54,7 @@ function PastPick({ p, playing }: { p: Prediction; playing: boolean }) {
   const result =
     p.status === 'void' ? 'Never bowled' : p.status === 'open' ? (playing ? 'Being bowled, locked' : 'Waiting') : `${p.overRuns} runs`;
   return (
-    <li className="flex items-center justify-between gap-3 px-4 py-2">
+    <li className="flex items-center justify-between gap-3 px-4 py-2 lg:px-0 low:py-1">
       <p>
         <span className="font-semibold">Over {p.over}</span>
         <span className="text-muted">, innings {p.innings}</span>
@@ -62,7 +62,7 @@ function PastPick({ p, playing }: { p: Prediction; playing: boolean }) {
           You said {LABEL[p.bucket]} · {result}
         </span>
       </p>
-      <p className="font-score text-xl font-bold">{p.points === null ? '–' : `+${p.points}`}</p>
+      <p className="font-semibold">{p.points === null ? '–' : `+${p.points}`}</p>
     </li>
   );
 }
@@ -107,18 +107,19 @@ export function PredictPanel({ matchId, live }: { matchId: string; live: Live })
   const settledOrLocked = data?.predictions.filter((p) => !isOpen(p)).slice(0, 8) ?? [];
 
   return (
-    <section aria-labelledby="predict-title">
-      <h2 id="predict-title" className="px-4 pt-4 font-score text-2xl font-bold">
+    <section aria-labelledby="predict-title" className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-9 lg:px-6 lg:pb-4">
+      <div>
+      <h2 id="predict-title" className="px-4 pt-3 font-score text-2xl font-semibold lg:px-0 low:pt-2">
         Predict the over
       </h2>
-      <p className="px-4 text-sm text-muted">10 points for the right range, 3 for the one next to it.</p>
+      <p className="px-4 text-sm text-muted lg:px-0">10 points for the right range, 3 for the one next to it.</p>
       {pick.error && !(pick.error instanceof HttpError && pick.error.status === 401) && (
-        <p role="alert" className="mx-4 mt-2 font-semibold text-danger">
+        <p role="alert" className="mx-4 mt-2 lg:mx-0 font-semibold text-danger">
           {pick.error.message}
         </p>
       )}
       {live.openOvers.length === 0 ? (
-        <p className="px-4 py-6 text-muted">
+        <p className="px-4 py-6 text-muted lg:px-0">
           {live.status === 'connecting' ? 'Loading…' : 'No over is open right now. The next match opens after the result.'}
         </p>
       ) : (
@@ -135,13 +136,15 @@ export function PredictPanel({ matchId, live }: { matchId: string; live: Live })
           ))}
         </div>
       )}
+      </div>
+      <div className="min-w-0">
       {session && (
-        <div className="border-t border-line pb-2">
-          <h3 className="flex justify-between gap-3 px-4 pt-3 font-score text-xl font-semibold">
+        <div className="border-line pb-2 max-lg:border-t">
+          <h3 className="flex justify-between gap-3 px-4 pt-3 font-score text-xl font-semibold lg:px-0 low:pt-2">
             Your picks {data && <span>{data.totals.points} points</span>}
           </h3>
           {mine.isError ? (
-            <button type="button" onClick={() => void mine.refetch()} className="min-h-11 cursor-pointer px-4 underline">
+            <button type="button" onClick={() => void mine.refetch()} className="min-h-11 cursor-pointer px-4 underline lg:px-0">
               Your picks did not load. Try again
             </button>
           ) : settledOrLocked.length > 0 ? (
@@ -151,11 +154,12 @@ export function PredictPanel({ matchId, live }: { matchId: string; live: Live })
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-2 text-muted">Results appear here after each over.</p>
+            <p className="px-4 py-2 text-muted lg:px-0">Results appear here after each over.</p>
           )}
         </div>
       )}
       <Leaderboard matchId={matchId} live={live} />
+      </div>
     </section>
   );
 }

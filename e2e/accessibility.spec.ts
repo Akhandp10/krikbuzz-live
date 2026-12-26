@@ -12,6 +12,19 @@ async function audit(page: Page, where: string) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
+  test(`the same on one wide screen, ${theme}, with a match that is being played`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((t) => localStorage.setItem('krikbuzz.theme', t), theme);
+    await page.goto('/');
+    await expect(page.locator('[data-seq]').first()).toBeVisible({ timeout: 20_000 });
+    for (const tab of TABS.slice(1)) {
+      await openTab(page, tab);
+      await page.waitForTimeout(300);
+      await audit(page, tab);
+    }
+  });
+
   test(`no WCAG A or AA problems that axe can find, ${theme}, every tab and the login dialog`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((t) => localStorage.setItem('krikbuzz.theme', t), theme);
@@ -73,7 +86,7 @@ test('dark is the default whatever the system prefers; the switch works and is r
   await page.goto('/');
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const dark = await background();
-  expect(dark).toBe('rgb(11, 15, 25)');
+  expect(dark).toBe('rgb(10, 14, 23)');
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   expect(await background()).toBe('rgb(242, 245, 250)');
   await page.reload();
@@ -89,12 +102,15 @@ test('on a short landscape screen the scoreboard scrolls away and leaves room fo
   await expect(page.getByRole('region', { name: 'Scoreboard' })).not.toBeInViewport();
 });
 
-test('earlier balls can be loaded', async ({ page }) => {
+test('the chart has every over of both innings, although the feed starts with only the last ten', async ({ page }) => {
   await page.goto('/match/falcons-comets');
-  const rows = page.locator('[data-seq]');
-  await expect(rows).toHaveCount(60);
-  await page.getByRole('button', { name: 'Show earlier balls' }).click();
-  await expect.poll(() => rows.count()).toBeGreaterThan(150);
-  const seqs = await rows.evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-seq'))));
-  expect(seqs).toEqual(seqs.map((_, i) => seqs[0]! - i));
+  const bars = page.getByTestId('over-chart').getByRole('button');
+  const total = async () => (await bars.evaluateAll((els) => els.map((el) => Number(/: (\d+) run/.exec(el.textContent)![1])))).reduce((a, b) => a + b, 0);
+  await expect(bars).toHaveCount(18);
+  expect(await total()).toBe(152);
+  await openTab(page, 'Scorecard');
+  await page.getByRole('group', { name: 'Innings' }).getByRole('button', { name: /THF/ }).click();
+  await openTab(page, 'Live');
+  await expect(bars).toHaveCount(20);
+  expect(await total()).toBe(148);
 });
