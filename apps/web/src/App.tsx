@@ -18,7 +18,7 @@ import { useLiveFeed } from './live/useLiveFeed.js';
 import { OfflineMatch } from './offline/OfflineMatch.js';
 import { loadMatch, saveMatch } from './offline/saved.js';
 import { followLink, useMatchId } from './route.js';
-import { useBallView } from './view.js';
+import { useBallView, useSettled } from './view.js';
 
 const TABS = [
   { id: 'live', label: 'Live' },
@@ -43,7 +43,7 @@ function useIsWide(): boolean {
 }
 
 function MatchView({ matchId }: { matchId: string }) {
-  const live = useLiveFeed(matchId);
+  const live = useSettled(useLiveFeed(matchId));
   const wide = useIsWide();
   const [chosen, setTab] = useState<Tab>('live');
   const tab: Tab = wide && chosen === 'live' ? 'scorecard' : chosen;

@@ -66,6 +66,15 @@ export function BallFeed({ live, view }: { live: Live; view: BallView }) {
   const overs = history.state === 'ready' ? view.overs : view.overs.filter((g) => g.balls.at(-1)!.score.thisOver.length === 1);
   const matching = overs.flatMap((g) => g.balls.toReversed().filter((b) => matchesFilter(b, filter))).reverse();
 
+  const earlierFailed = history.state === 'failed' && (
+    <p role="alert" className="py-1 text-sm">
+      Earlier overs did not load.{' '}
+      <button type="button" onClick={history.retry} className="min-h-7 cursor-pointer underline">
+        Try again
+      </button>
+    </p>
+  );
+
   return (
     <section aria-labelledby="feed-title" className="flex min-h-0 flex-1 flex-col px-5 pt-3 low:pt-1.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -98,16 +107,9 @@ export function BallFeed({ live, view }: { live: Live; view: BallView }) {
           <div className="@container mt-2.5 low:mt-0">
             <OverChart overs={overs} shown={view.shown} onPick={(over) => (setFilter('over'), view.pickOver(over))} />
           </div>
-          {history.state === 'failed' && (
-            <p role="alert" className="py-1 text-sm">
-              Earlier overs did not load.{' '}
-              <button type="button" onClick={history.retry} className="min-h-7 cursor-pointer underline">
-                Try again
-              </button>
-            </p>
-          )}
+          {earlierFailed}
           {filter === 'over' ? (
-            <OverSlider overs={overs} view={view} catchingUp={live.status === 'connecting' || live.status === 'catching-up'}>
+            <OverSlider overs={overs} view={view}>
               {(over) => <OverBalls over={over} summary={summaryFor(live, view, over)} />}
             </OverSlider>
           ) : (
@@ -141,7 +143,9 @@ export function BallFeed({ live, view }: { live: Live; view: BallView }) {
         <Notice title="No connection" action="Try again" onAction={() => live.feed.wake()}>
           The feed will continue as soon as you are back online.
         </Notice>
-      ) : live.status === 'live' || live.status === 'polling' ? (
+      ) : earlierFailed ? (
+        earlierFailed
+      ) : (live.status === 'live' || live.status === 'polling') && view.innings === null ? (
         <Notice title="No balls yet">They will appear here as soon as play starts.</Notice>
       ) : (
         <div className="grid gap-3 py-4" role="status" aria-label="Loading balls">

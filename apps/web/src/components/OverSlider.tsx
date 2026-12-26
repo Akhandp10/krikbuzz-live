@@ -48,11 +48,9 @@ function Step(props: { label: string; path: string; to: OverGroup | undefined; o
 export function OverSlider(props: {
   overs: OverGroup[];
   view: BallView;
-  /** Missed balls are coming in, over after over. That is not play: do not slide or say anything. */
-  catchingUp: boolean;
   children: (over: OverGroup) => ReactNode;
 }) {
-  const { overs, view, catchingUp } = props;
+  const { overs, view } = props;
   const shown = view.shown!;
   const at = overs.findIndex((g) => g.key === shown.key);
   const older = overs[at - 1];
@@ -65,10 +63,10 @@ export function OverSlider(props: {
   const [slide, setSlide] = useState({ from: shown, to: shown.key, towards: 0, dragged: 0 });
   const [spoken, setSpoken] = useState('');
   if (slide.to !== shown.key) {
-    const sameInnings = !catchingUp && slide.from.runNo === shown.runNo && slide.from.innings === shown.innings;
+    const sameInnings = slide.from.runNo === shown.runNo && slide.from.innings === shown.innings;
     setSlide({ from: slide.from, to: shown.key, towards: sameInnings ? Math.sign(order(shown) - order(slide.from)) : 0, dragged: drag.dx });
     setDrag({ dx: 0, down: false });
-    if (!catchingUp) setSpoken(Object.values(title).join(', '));
+    setSpoken(Object.values(title).join(', '));
   }
   const leaving = slide.from.key !== shown.key && slide.towards !== 0 ? overs.find((g) => g.key === slide.from.key) : undefined;
   useEffect(() => {

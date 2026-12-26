@@ -4,7 +4,8 @@ import { groupByOver, type OverGroup } from './describe.js';
 import type { Live } from './live/useLiveFeed.js';
 
 interface Pick {
-  runNo: number;
+  /** Null: picked before the first ball had arrived. */
+  runNo: number | null;
   innings: number;
   /** Null: the newest over of that innings. */
   over: number | null;
@@ -28,13 +29,26 @@ export interface BallView {
   backToLive: () => void;
 }
 
+/**
+ * Missed balls arrive over after over. Showing each step would run the score backwards and forwards
+ * again, so keep what was on screen until the feed has caught up.
+ */
+export function useSettled(live: Live): Live {
+  const { status, balls, score, lastSeq } = live;
+  const [settled, setSettled] = useState({ balls, score, lastSeq });
+  if (status === 'catching-up') return { ...live, ...settled };
+  if (settled.balls !== balls || settled.score !== score) setSettled({ balls, score, lastSeq });
+  return live;
+}
+
 /** Which innings and over the reader looks at. Shared by the chart, the ball list and the scorecard. */
 export function useBallView(balls: Ball[]): BallView {
   const [pick, setPick] = useState<Pick | null>(null);
   const newest = balls.at(-1);
   const all = newest ? groupByOver(balls.filter((b) => b.runNo === newest.runNo)).reverse() : [];
   // A pick belongs to one playing of the match. When the demo starts again, follow the play again.
-  const chosen = pick && pick.runNo === newest?.runNo && all.some((g) => g.innings === pick.innings) ? pick : null;
+  if (pick?.runNo === null && newest) setPick({ ...pick, runNo: newest.runNo });
+  const chosen = pick && (pick.runNo === null || pick.runNo === newest?.runNo) ? pick : null;
   const innings = chosen?.innings ?? newest?.innings ?? null;
   const overs = all.filter((g) => g.innings === innings);
   const shown = overs.find((g) => g.over === chosen?.over) ?? overs.at(-1) ?? null;
@@ -43,7 +57,7 @@ export function useBallView(balls: Ball[]): BallView {
     overs,
     shown,
     atLive: shown !== null && shown === all.at(-1),
-    pickInnings: (n) => setPick(!newest || n === newest.innings ? null : { runNo: newest.runNo, innings: n, over: null }),
+    pickInnings: (n) => setPick(n === newest?.innings ? null : { runNo: newest?.runNo ?? null, innings: n, over: null }),
     pickOver: (over) =>
       setPick(
         !newest || innings === null || (innings === newest.innings && over === newest.over)

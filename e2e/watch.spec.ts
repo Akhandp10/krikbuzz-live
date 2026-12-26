@@ -36,6 +36,33 @@ test('watch without an account: score, feed and new balls, with a clean console'
   expect(problems).toEqual([]);
 });
 
+test('on a slow connection the score never runs backwards, and early taps are not lost', async ({ page }) => {
+  // The missed balls come one by one, as on a phone far away from the server.
+  await page.routeWebSocket(/\/ws\?/, (ws) => {
+    const server = ws.connectToServer();
+    let last = Promise.resolve();
+    server.onMessage((m) => (last = last.then(() => new Promise((r) => setTimeout(r, 25)).then(() => ws.send(m)))));
+  });
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      const runs = document.querySelector('[data-testid=runs]')?.textContent;
+      if (runs) seen.add(runs);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/match/falcons-comets');
+  await page.getByRole('group', { name: 'Innings' }).getByRole('button', { name: /THF/ }).click();
+  await expect(status(page)).toHaveAttribute('data-status', 'catching-up');
+  await expect(status(page)).toHaveText('Finished');
+  await expect(page.getByRole('table', { name: 'Thar Falcons batting' })).toBeVisible();
+  await expect(page.getByTestId('over-title')).toContainText('Over 20');
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['152']);
+});
+
 test('a cut connection reconnects and shows every missed ball', async ({ page }) => {
   let socket: WebSocketRoute | undefined;
   let blocked = false;

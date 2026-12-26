@@ -236,7 +236,7 @@ export function Scoreboard({ live, match, scorecard }: Props) {
             <Crease score={score} card={card} />
             <div className="flex flex-col border-line px-4 pb-3.5 max-lg:border-t max-lg:pt-3 md:max-lg:col-span-2 md:max-lg:flex-row md:max-lg:gap-10 md:max-lg:*:flex-1 lg:border-l lg:px-6 lg:pt-[1.1rem] lg:pb-4 low:pt-2 low:pb-3">
               <ThisOver over={groupByOver(live.balls)[0] ?? null} freeHit={score.freeHit && !score.result} ended={score.inningsEnded || score.result !== null} />
-              <div className="mt-auto">{match && !score.result && <WinBar score={score} oversPerInnings={match.oversPerInnings} />}</div>
+              <div className="mt-auto">{!score.result && (match ? <WinBar score={score} oversPerInnings={match.oversPerInnings} /> : <div className="h-[4.3rem] low:h-16" />)}</div>
             </div>
           </div>
         ) : status === 'connecting' ? (
