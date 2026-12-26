@@ -29,6 +29,17 @@ export function findPlayer(state: MatchState, text: string): string | null {
   return scored[0].name;
 }
 
+/** Exactly two players named in the text, in the order they appear. */
+export function findPair(state: MatchState, text: string): [string, string] | null {
+  const said = tokens(text);
+  const named = state.teams
+    .flatMap((t) => t.players.map((p) => p.name))
+    .map((name) => ({ name, at: said.findIndex((w) => tokens(name).some((part) => almost(w, part))) }))
+    .filter((p) => p.at >= 0)
+    .sort((a, b) => a.at - b.at);
+  return named.length === 2 ? [named[0]!.name, named[1]!.name] : null;
+}
+
 /** Index of the team mentioned by name, part of its name, or short name. */
 export function findTeam(state: MatchState, text: string): 0 | 1 | null {
   const said = tokens(text);

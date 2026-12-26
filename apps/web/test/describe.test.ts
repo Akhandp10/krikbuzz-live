@@ -1,6 +1,6 @@
 import type { Ball } from '@krikbuzz/shared';
 import { expect, test } from 'vitest';
-import { ballKind, groupByOver, mark, outcome } from '../src/describe.js';
+import { ballKind, groupByOver, isFinishedOver, mark, matchesFilter, outcome, overRecap } from '../src/describe.js';
 
 const ball = (over: Partial<Ball>) =>
   ({
@@ -35,4 +35,32 @@ test('overs are newest first, and the same over in the next run is a separate gr
     [2, 0, [3]],
     [1, 5, [2, 1]],
   ]);
+});
+
+test('the recap of a finished over is counted from its balls', () => {
+  const score = (n: number) => ({ battingTeam: 'KCO', thisOver: Array(n).fill('x'), bowler: { name: 'Zed', wickets: 1, runs: 24 }, inningsEnded: false }) as unknown as Ball['score'];
+  const over = [
+    ball({ seq: 1, runsBat: 4, totalRuns: 4, legal: true, ballInOver: 1, score: score(1) }),
+    ball({ seq: 2, extrasType: 'wide', extrasRuns: 1, totalRuns: 1, legal: false, ballInOver: 2, score: score(2) }),
+    ball({ seq: 3, runsBat: 6, totalRuns: 6, legal: true, ballInOver: 2, score: score(3) }),
+    ball({ seq: 4, legal: true, ballInOver: 3, wicket: { type: 'bowled', playerOut: 'Ann', fielder: null }, score: score(4) }),
+    ...[4, 5, 6].map((n) => ball({ seq: n + 1, legal: true, ballInOver: n, score: score(n + 1) })),
+  ];
+  const [group] = groupByOver(over);
+  expect(isFinishedOver(group!)).toBe(true);
+  expect(overRecap(group!)).toBe('11 runs, 1 four, 1 six, 1 wicket (Ann). Zed has 1/24.');
+  // Not while it is being bowled, and not if its first balls are missing.
+  expect(isFinishedOver(groupByOver(over.slice(0, -1))[0]!)).toBe(false);
+  expect(isFinishedOver(groupByOver(over.slice(1))[0]!)).toBe(false);
+});
+
+test('filters', () => {
+  const four = ball({ runsBat: 4 });
+  const wicket = ball({ wicket: { type: 'lbw', playerOut: 'Ann', fielder: null } });
+  const ai = ball({ commentarySource: 'ai' });
+  const all = [four, wicket, ai];
+  expect(all.map((b) => matchesFilter(b, 'boundaries'))).toEqual([true, false, false]);
+  expect(all.map((b) => matchesFilter(b, 'wickets'))).toEqual([false, true, false]);
+  expect(all.map((b) => matchesFilter(b, 'ai'))).toEqual([false, false, true]);
+  expect(all.every((b) => matchesFilter(b, 'all'))).toBe(true);
 });

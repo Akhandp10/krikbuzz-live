@@ -34,7 +34,7 @@ const HOSTILE: [string, (input: unknown) => unknown][] = [
 function misbehave(input: unknown, lie: string): unknown {
   if (Array.isArray(input)) return { lines: input.map((b: { id: number }) => ({ id: b.id, text: lie })) };
   if (input && typeof input === 'object' && 'facts' in input) return { summary: `{total}. ${lie}`, highlights: ['total', 'target', 'top_scorer'] };
-  return { function: 'batter_stats', player: 'Kohli', team: null, innings: null, over: 187, count: 14 };
+  return { function: 'batter_stats', player: 'Kohli', bowler: null, team: null, innings: null, over: 187, count: 14 };
 }
 
 let count = 0;
@@ -189,7 +189,7 @@ const stateNow = async (matchId: string) =>
 test('ask: the LLM only picks the function; numbers come from the database, also after a new ball', async () => {
   const t = await setup(5);
   for (let i = 0; i < 9; i++) await t.bowl();
-  const { llm, requests } = fakeLlm(() => ({ function: 'score', player: null, team: null, innings: null, over: null, count: null }));
+  const { llm, requests } = fakeLlm(() => ({ function: 'score', player: null, bowler: null, team: null, innings: null, over: null, count: null }));
   const { ask, api } = await askApi(t, llm);
   const check = async () => {
     const { body, status } = await ask('Bhai score batao');
@@ -223,11 +223,22 @@ test.each(HOSTILE)('ask, when the LLM %s: the answer is right or honestly declin
 test('ask: an LLM that swaps an unknown player for a real one is not believed', async () => {
   const t = await setup(5);
   await t.bowl();
-  const { llm } = fakeLlm(() => ({ function: 'batter_stats', player: 'Kiaan Solanki', team: null, innings: null, over: null, count: null }));
+  const { llm } = fakeLlm(() => ({ function: 'batter_stats', player: 'Kiaan Solanki', bowler: null, team: null, innings: null, over: null, count: null }));
   const { ask, api } = await askApi(t, llm);
   expect((await ask('How many runs did Virat Kohli make?')).body.answer).toContain('could not find');
   expect((await ask('How many runs did Solanki make?')).body.answer).toContain('Kiaan Solanki');
   expect((await ask('सोलंकी ने कितने रन बनाए?')).body.answer).toContain('Kiaan Solanki');
+  await api.close();
+});
+
+test('ask: our own suggestions never cost an LLM request', async () => {
+  const t = await setup(5);
+  await t.bowl();
+  const { llm, requests } = fakeLlm(() => ({}));
+  const { ask, api } = await askApi(t, llm);
+  expect((await ask('Who is batting now?')).body.facts.function).toBe('batting_now');
+  expect((await ask('Kiaan Solanki against Mohit Tanwar?')).body.facts.function).toBe('matchup');
+  expect(requests).toHaveLength(0);
   await api.close();
 });
 

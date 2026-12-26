@@ -1,8 +1,9 @@
 import type { Scorecard } from '@krikbuzz/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getMatchDetails } from '../api.js';
 import { Notice } from './Notice.js';
+import { Tabs } from './Tabs.js';
 
 const NUM = 'px-1.5 py-1.5 text-right tabular-nums';
 
@@ -27,16 +28,34 @@ function Table(props: { caption: string; first: string; columns: string[]; child
   );
 }
 
-export function InningsCard({ innings: i }: { innings: Scorecard[number] }) {
+function Partnership({ innings: i }: { innings: Scorecard[number] }) {
+  const pair = i.batting.filter((b) => !b.out);
+  return (
+    <p className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-raised px-3 py-2 text-sm">
+      <span className="min-w-0">
+        <span className="block text-muted">Current partnership</span>
+        <span className="font-semibold">{pair.map((b) => b.name).join(' and ')}</span>
+      </span>
+      <span className="shrink-0">
+        <span className="font-score text-2xl font-bold">{i.partnership.runs}</span>{' '}
+        <span className="text-muted">({i.partnership.balls})</span>
+      </span>
+    </p>
+  );
+}
+
+/** `finished`: the match is over, so nobody is batting any more. */
+export function InningsCard({ innings: i, finished = false }: { innings: Scorecard[number]; finished?: boolean }) {
   const x = i.extras;
   return (
     <article className="px-4 pb-6">
-      <h3 className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-1 font-score text-xl font-bold">
+      <h3 className="flex items-baseline justify-between gap-3 border-b border-line pb-2 font-score text-xl font-bold">
         <span>{i.team}</span>
         <span className="whitespace-nowrap">
           {i.runs}/{i.wickets} <span className="font-semibold text-muted">({i.overs})</span>
         </span>
       </h3>
+      {!i.complete && !finished && <Partnership innings={i} />}
       <Table caption={`${i.team} batting`} first="Batter" columns={['R', 'B', '4s', '6s', 'SR']}>
         {i.batting.map((b) => (
           <tr key={b.name}>
@@ -48,7 +67,16 @@ export function InningsCard({ innings: i }: { innings: Scorecard[number] }) {
             <td className={NUM}>{b.balls}</td>
             <td className={NUM}>{b.fours}</td>
             <td className={NUM}>{b.sixes}</td>
-            <td className={NUM}>{b.strikeRate}</td>
+            <td className={`${NUM} w-16`}>
+              {b.strikeRate}
+              {/* Full at 200. The number above says the same. */}
+              <span aria-hidden="true" className="mt-1 ml-auto block h-1 w-full overflow-hidden rounded-full bg-raised">
+                <span
+                  className="block h-full rounded-full bg-muted transition-[width] duration-500"
+                  style={{ width: `${Math.min(100, Number(b.strikeRate) / 2)}%` }}
+                />
+              </span>
+            </td>
           </tr>
         ))}
       </Table>
@@ -75,10 +103,19 @@ export function InningsCard({ innings: i }: { innings: Scorecard[number] }) {
         </Table>
       )}
       {i.fallOfWickets.length > 0 && (
-        <p className="mt-3 text-sm">
-          <span className="text-muted">Fall of wickets: </span>
-          {i.fallOfWickets.map((f) => `${f.runs}/${f.wicket} (${f.player}, ${f.overs})`).join(', ')}
-        </p>
+        <>
+          <h4 className="mt-4 text-sm text-muted">Fall of wickets</h4>
+          <ol className="mt-1.5 flex flex-wrap gap-1.5">
+            {i.fallOfWickets.map((f) => (
+              <li key={f.wicket} className="rounded-lg bg-raised px-2.5 py-1 text-sm">
+                <strong>
+                  {f.runs}/{f.wicket}
+                </strong>{' '}
+                {f.player} <span className="text-muted">({f.overs})</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
     </article>
   );
@@ -96,15 +133,34 @@ export function ScorecardPanel({ matchId, lastSeq }: { matchId: string; lastSeq:
     if (lastSeq > 0) void client.invalidateQueries({ queryKey: ['match', matchId] }, { cancelRefetch: false });
   }, [client, matchId, lastSeq]);
 
+  const innings = query.data?.scorecard ?? [];
+  // The newest innings, until the reader picks one.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const shown = innings.some((i) => String(i.innings) === chosen) ? chosen! : String(innings.at(-1)?.innings);
+
   return (
     <section aria-labelledby="card-title">
       <h2 id="card-title" className="px-4 pt-4 pb-2 font-score text-2xl font-bold">
         Scorecard
       </h2>
       {query.data ? (
-        query.data.scorecard.length > 0 ? (
-          // The innings in progress is what people came for, so it goes first.
-          [...query.data.scorecard].reverse().map((i) => <InningsCard key={i.innings} innings={i} />)
+        innings.length > 0 ? (
+          <>
+            {innings.length > 1 && (
+              <div className="px-4 pb-4">
+                <Tabs
+                  label="Innings"
+                  tabs={innings.map((i) => ({ id: String(i.innings), label: `${i.short} ${i.runs}/${i.wickets}` }))}
+                  value={shown}
+                  onChange={setChosen}
+                />
+              </div>
+            )}
+            <InningsCard
+              innings={innings.find((i) => String(i.innings) === shown)!}
+              finished={query.data.scoreboard?.result != null}
+            />
+          </>
         ) : (
           <Notice title="No scorecard yet">It fills in once the first ball is bowled.</Notice>
         )

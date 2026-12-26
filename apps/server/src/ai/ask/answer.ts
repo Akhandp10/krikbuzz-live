@@ -1,4 +1,5 @@
 import {
+  BALLS_PER_OVER,
   describeResult,
   formatOvers,
   formatRate,
@@ -23,6 +24,7 @@ export interface BallSource {
   over(innings: number, over: number): Promise<Ball[]>;
   last(count: number): Promise<Ball[]>;
   overTotals(innings: number): Promise<{ over: number; runs: number }[]>;
+  between(batter: string, bowler: string): Promise<Ball[]>;
 }
 
 const EXAMPLES = 'Try “What is the score?” or “Who is the top scorer?”';
@@ -43,6 +45,8 @@ export async function answerPlan(plan: Plan, state: MatchState | null, balls: Ba
     const answer = wholeMatchAnswer(plan.function, state);
     if (answer) return answer;
   }
+
+  if (plan.function === 'matchup') return matchupAnswer(plan, state, balls);
 
   const inn = chooseInnings(state, plan);
   if (!inn) return refuse('The second innings has not started yet.');
@@ -183,6 +187,18 @@ export async function answerPlan(plan: Plan, state: MatchState | null, balls: Ba
         facts: { ...base, team, runs: most, overs },
       };
     }
+    case 'projected_score': {
+      if (state.result) return { answer: `The match is over. ${describeResult(state)}.`, facts: { ...base, result: describeResult(state) } };
+      if (inn.complete) return { answer: `${team}’s innings is over: ${inn.runs}/${inn.wickets}.`, facts: { ...base, team, runs: inn.runs, complete: true } };
+      if (inn.legalBalls === 0) return refuse(`There is no run rate yet: ${team} have not faced a legal ball.`);
+      const runRate = formatRate(inn.runs, inn.legalBalls);
+      const projected = Math.round((inn.runs * state.oversPerInnings * BALLS_PER_OVER) / inn.legalBalls);
+      const chase = inn.target === null ? '' : ` The target is ${inn.target}.`;
+      return {
+        answer: `At the current run rate of ${runRate}, ${team} would be on ${projected} after ${state.oversPerInnings} overs.${chase} This is only arithmetic, not a forecast.`,
+        facts: { ...base, team, runs: inn.runs, overs: formatOvers(inn.legalBalls), runRate, projected, target: inn.target },
+      };
+    }
     case 'batting_now': {
       const score = toScore(state);
       if (score.result) return { answer: `Nobody: the match is over. ${score.result}.`, facts: { ...base, result: score.result } };
@@ -280,6 +296,26 @@ function chooseInnings(state: MatchState, plan: Plan): Innings | null {
     return state.innings.find((i) => i.battingTeam === batting) ?? null;
   }
   return state.innings[(plan.innings ?? state.lastBall!.innings) - 1] ?? null;
+}
+
+/** One batter against one bowler, from every ball between them in this match. */
+async function matchupAnswer(plan: Plan, state: MatchState, balls: BallSource): Promise<Answer> {
+  const batter = plan.player && findPlayer(state, plan.player);
+  const bowler = plan.bowler && findPlayer(state, plan.bowler);
+  if (!batter || !bowler || batter === bowler) return refuse('Please name one batter and one bowler of this match.');
+  // Only wides do not count as a ball faced.
+  const all = await balls.between(batter, bowler);
+  const faced = all.filter((b) => b.extrasType !== 'wide').length;
+  const base = { function: plan.function, batter, bowler };
+  if (all.length === 0) return { answer: `${batter} has not faced ${bowler} in this match yet.`, facts: { ...base, balls: 0, runs: 0 } };
+  const runs = sum(all.map((b) => b.runsBat));
+  const fours = all.filter((b) => b.runsBat === 4).length;
+  const sixes = all.filter((b) => b.runsBat === 6).length;
+  const out = all.some((b) => b.wicket && b.wicket.type !== 'runout' && b.wicket.playerOut === batter);
+  return {
+    answer: `${batter} against ${bowler}: ${count(runs, 'run')} from ${count(faced, 'ball')}, with ${count(fours, 'four')} and ${count(sixes, 'six', 'sixes')}${out ? `. ${bowler} got the wicket` : ''}.`,
+    facts: { ...base, runs, balls: faced, fours, sixes, strikeRate: strikeRate(runs, faced), out },
+  };
 }
 
 function playerAnswer(plan: Plan, state: MatchState): Answer {

@@ -117,7 +117,7 @@ The LLM never supplies a statistic. Each feature works without any API key.
 | Feature | What the LLM may do | What stops a wrong fact |
 |---|---|---|
 | Commentary | Reword the facts of one ball | A line may use only words from an approved vocabulary (`ai/vocabulary.ts`) and that ball's names. It has no words for things we never supply, such as edges, shots, the keeper or the crowd. Numbers, outcome and roles must match the ball too |
-| Ask | Choose one of 18 functions and its arguments | Our code runs the function on stored data and builds the sentence. A player the fan did not mention is not accepted |
+| Ask | Choose one of 20 functions and its arguments | Our code runs the function on stored data and builds the sentence. A player the fan did not mention is not accepted |
 | Innings summary | Write text with placeholders such as `{top_scorer}` and pick 3 of our highlights | Any number or name of its own is refused. Our code fills in finished phrases that keep a player and their number together |
 | Chat moderation | Say yes or no per message | The word filter has already run, and a missing answer never blocks the chat |
 

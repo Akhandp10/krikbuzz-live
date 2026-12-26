@@ -4,7 +4,7 @@ export function Button({ className = '', type = 'button', ...props }: ButtonHTML
   return (
     <button
       type={type}
-      className={`min-h-11 cursor-pointer rounded-md bg-marigold px-5 font-semibold text-marigold-ink disabled:cursor-default disabled:opacity-60 ${className}`}
+      className={`min-h-11 cursor-pointer rounded-xl bg-marigold px-5 font-semibold text-marigold-ink disabled:cursor-default disabled:opacity-60 ${className}`}
       {...props}
     />
   );

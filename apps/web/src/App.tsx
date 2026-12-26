@@ -107,7 +107,7 @@ function MatchView({ matchId }: { matchId: string }) {
             {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
             {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
             {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
-            {tab === 'ask' && <AskPanel matchId={matchId} />}
+            {tab === 'ask' && <AskPanel matchId={matchId} live={live} />}
           </div>
         </div>
       </div>

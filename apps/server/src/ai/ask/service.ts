@@ -1,4 +1,4 @@
-import type { ScoreContext } from '@krikbuzz/shared';
+import { isSuggestion, type MatchState, type ScoreContext } from '@krikbuzz/shared';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { balls } from '../../db/schema.js';
@@ -6,7 +6,7 @@ import type { Llm } from '../../llm/types.js';
 import { rowToBall } from '../../matches/balls.js';
 import { getMatch, stateOf } from '../../matches/service.js';
 import { answerPlan, type Answer, type BallSource } from './answer.js';
-import { findPlayer, findTeam } from './lookup.js';
+import { findPair, findPlayer, findTeam } from './lookup.js';
 import { planWithKeywords, planWithLlm, type Plan } from './plan.js';
 
 const CACHE_SIZE = 500;
@@ -32,23 +32,28 @@ export class AskService {
 
     const key = `${matchId} ${question.toLowerCase().replace(/\s+/g, ' ')}`;
     let plan = this.plans.get(key);
+    const byKeywords = () =>
+      planWithKeywords(question, {
+        player: (text) => findPlayer(state, text),
+        pair: (text) => findPair(state, text),
+        team: (text) => {
+          const team = findTeam(state, text);
+          return team === null ? null : state.teams[team].name;
+        },
+      });
+    // Our own suggestions are always understood without an LLM: faster, and free.
+    if (isSuggestion(question)) plan = byKeywords();
     if (!plan) {
       try {
         plan = await planWithLlm(this.llm, question, {
           players: state.teams.flatMap((t) => t.players.map((p) => p.name)),
           teams: state.teams.map((t) => t.name),
         });
-        plan = distrust(plan, question, (text) => findPlayer(state, text));
+        plan = distrust(plan, question, state);
         if (this.plans.size >= CACHE_SIZE) this.plans.delete(this.plans.keys().next().value!);
         this.plans.set(key, plan);
       } catch {
-        plan = planWithKeywords(question, {
-          player: (text) => findPlayer(state, text),
-          team: (text) => {
-            const team = findTeam(state, text);
-            return team === null ? null : state.teams[team].name;
-          },
-        });
+        plan = byKeywords();
       }
     }
     return answerPlan(plan, state, ballsOf(this.db, matchId, match.currentRun, state));
@@ -56,7 +61,7 @@ export class AskService {
 
   /** Before the match there are no players on record worth asking an LLM about. */
   private planOnly(question: string): Promise<Plan> {
-    return Promise.resolve(planWithKeywords(question, { player: () => null, team: () => null }));
+    return Promise.resolve(planWithKeywords(question, { player: () => null, team: () => null, pair: () => null }));
   }
 }
 
@@ -64,15 +69,19 @@ export class AskService {
  * An LLM may "helpfully" turn Kohli into a player of this match. If the fan wrote
  * in Latin letters, the player it chose has to appear in the question.
  */
-function distrust(plan: Plan, question: string, find: (text: string) => string | null): Plan {
-  if (!plan.player || /[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}]/u.test(question)) return plan;
-  const chosen = find(plan.player);
-  return chosen && find(question) !== chosen && !question.toLowerCase().includes(plan.player.toLowerCase())
-    ? { ...plan, player: 'that player' }
-    : plan;
+function distrust(plan: Plan, question: string, state: MatchState): Plan {
+  if (/[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}]/u.test(question)) return plan;
+  const check = (name: string | null) => {
+    if (!name || question.toLowerCase().includes(name.toLowerCase())) return name;
+    const chosen = findPlayer(state, name);
+    // Compare with each word: a question can name two players.
+    const mentioned = question.split(/\s+/).some((word) => findPlayer(state, word) === chosen);
+    return chosen && !mentioned ? 'that player' : name;
+  };
+  return { ...plan, player: check(plan.player), bowler: check(plan.bowler) };
 }
 
-const noBalls: BallSource = { over: async () => [], last: async () => [], overTotals: async () => [] };
+const noBalls: BallSource = { over: async () => [], last: async () => [], overTotals: async () => [], between: async () => [] };
 
 function ballsOf(db: Db, matchId: string, runNo: number, context: ScoreContext): BallSource {
   const run = and(eq(balls.matchId, matchId), eq(balls.runNo, runNo));
@@ -87,6 +96,14 @@ function ballsOf(db: Db, matchId: string, runNo: number, context: ScoreContext):
       ).map((r) => rowToBall(r, context)),
     last: async (count) =>
       (await db.select().from(balls).where(run).orderBy(desc(balls.seq)).limit(count)).map((r) => rowToBall(r, context)).reverse(),
+    between: async (batter, bowler) =>
+      (
+        await db
+          .select()
+          .from(balls)
+          .where(and(run, eq(balls.batter, batter), eq(balls.bowler, bowler)))
+          .orderBy(asc(balls.seq))
+      ).map((r) => rowToBall(r, context)),
     overTotals: (innings) =>
       db
         .select({ over: balls.over, runs: sql<number>`sum(${balls.totalRuns})::int` })

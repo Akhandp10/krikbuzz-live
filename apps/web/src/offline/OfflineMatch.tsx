@@ -26,7 +26,7 @@ export function OfflineMatch({ saved, onRetry }: { saved: SavedMatch; onRetry: (
         </p>
       )}
       {[...scorecard].reverse().map((i) => (
-        <InningsCard key={i.innings} innings={i} />
+        <InningsCard key={i.innings} innings={i} finished={scoreboard?.result != null} />
       ))}
     </section>
   );

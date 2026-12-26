@@ -74,3 +74,41 @@ export function groupByOver(balls: Ball[]): OverGroup[] {
   }
   return groups;
 }
+
+/** All balls of the over are here, from its first to its last. */
+export function isFinishedOver(group: OverGroup): boolean {
+  const newest = group.balls[0]!;
+  const begun = group.balls.at(-1)!.score.thisOver.length === 1;
+  return begun && ((newest.legal && newest.ballInOver === 6) || newest.score.inningsEnded);
+}
+
+/** One sentence about a finished over, made from its balls. No AI is involved. */
+export function overRecap(group: OverGroup): string {
+  const { balls } = group;
+  const { score } = balls[0]!;
+  const count = (test: (b: Ball) => boolean) => balls.filter(test).length;
+  const parts = [plural(group.runs, 'run')];
+  const fours = count((b) => b.runsBat === 4);
+  const sixes = count((b) => b.runsBat === 6);
+  if (fours > 0) parts.push(plural(fours, 'four'));
+  if (sixes > 0) parts.push(sixes === 1 ? '1 six' : `${sixes} sixes`);
+  const out = balls.filter((b) => b.wicket).map((b) => b.wicket!.playerOut).reverse();
+  if (out.length > 0) parts.push(`${plural(out.length, 'wicket')} (${out.join(', ')})`);
+  const bowler = score.bowler ? ` ${score.bowler.name} has ${score.bowler.wickets}/${score.bowler.runs}.` : '';
+  return `${parts.join(', ')}.${bowler}`;
+}
+
+export const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'boundaries', label: 'Boundaries' },
+  { id: 'wickets', label: 'Wickets' },
+  { id: 'ai', label: 'AI lines' },
+] as const;
+export type Filter = (typeof FILTERS)[number]['id'];
+
+export function matchesFilter(b: Ball, filter: Filter): boolean {
+  if (filter === 'boundaries') return b.runsBat === 4 || b.runsBat === 6;
+  if (filter === 'wickets') return b.wicket !== null;
+  if (filter === 'ai') return b.commentarySource === 'ai';
+  return true;
+}

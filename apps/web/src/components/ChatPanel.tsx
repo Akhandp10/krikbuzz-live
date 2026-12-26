@@ -150,7 +150,7 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
               placeholder="Say something about the match"
               autoComplete="off"
               aria-describedby="chat-left"
-              className="min-h-11 w-full rounded-md border border-muted bg-page px-3 placeholder:text-muted"
+              className="min-h-11 w-full rounded-xl border border-muted bg-page px-3 placeholder:text-muted"
             />
           </label>
           <Button type="submit" disabled={sending || left < 0 || !draft.trim()}>
