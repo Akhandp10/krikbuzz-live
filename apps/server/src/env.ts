@@ -23,7 +23,7 @@ const EnvSchema = z
     GEMINI_MODEL: z.string().min(1).default('gemini-3.1-flash-lite'),
     GEMINI_FALLBACK_MODEL: optional(z.string().min(1)),
     GEMINI_RPM: z.coerce.number().int().min(1).default(10),
-    GEMINI_RPD: z.coerce.number().int().min(1).default(500),
+    GEMINI_RPD: z.coerce.number().int().min(1).default(400),
     GROQ_API_KEY: optional(z.string().min(10)),
     GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-20b'),
     GROQ_RPM: z.coerce.number().int().min(1).default(8),

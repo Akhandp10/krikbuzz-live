@@ -60,7 +60,7 @@ test('user text is sent only as JSON data, never inside the instructions', async
 
 function budgetAt(limits: { perMinute: number; perDay: number }) {
   const clock = { now: 0 };
-  const budget = new Budget(limits, () => clock.now);
+  const budget = new Budget(limits, () => 8 * 3600_000 + clock.now); // Begins with the provider's day.
   const takeAll = (p: 'interactive' | 'background') => {
     let n = 0;
     while (budget.take(p)) n += 1;

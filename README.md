@@ -75,7 +75,7 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | none | Without a key that provider is skipped |
 | `GEMINI_MODEL`, `GROQ_MODEL` | `gemini-3.1-flash-lite`, `openai/gpt-oss-20b` | |
 | `GEMINI_FALLBACK_MODEL` | none | Second Gemini model, used with the same key when the first is overloaded |
-| `GEMINI_RPM`, `GEMINI_RPD`, `GROQ_RPM`, `GROQ_RPD` | 10, 500, 8, 90 | Our own budgets per minute and per day |
+| `GEMINI_RPM`, `GEMINI_RPD`, `GROQ_RPM`, `GROQ_RPD` | 10, 400, 8, 90 | Our own budgets per minute and per day |
 | `REDIS_URL` | none | Reserved for scale-out, which is not built. Setting it only logs a warning |
 
 ## Tests

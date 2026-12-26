@@ -65,6 +65,8 @@ for (const [name, make] of [['gemini', gemini], ['groq', groq]] as const) {
       return err!;
     };
     expect(await run(429, 'slow down', { 'retry-after': '7' })).toMatchObject({ reason: 'rate-limited', retryAfterMs: 7000 });
+    const daily = '{"error":{"message":"Rate limit exceeded (limit: 500 requests per day on Free Tier). Please retry in 39m33s or upgrade"}}';
+    expect(await run(429, daily)).toMatchObject({ reason: 'rate-limited', retryAfterMs: 2_373_000, message: expect.stringContaining('500 requests per day') });
     expect(await run(500, 'oops')).toMatchObject({ reason: 'unavailable' });
     expect(await run(200, 'not json')).toMatchObject({ reason: 'unavailable' });
     expect(await run(200, {})).toMatchObject({ reason: 'bad-output' });

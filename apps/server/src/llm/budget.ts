@@ -3,6 +3,9 @@ const RESERVE = 0.4;
 /** How much of its daily share background work may save up and then use in one go. */
 const BURST = 0.25;
 const DAY_MS = 24 * 3600_000;
+/** Google counts days in California. 08:00 UTC is midnight there in winter, 07:00 in summer. */
+const DAY_STARTS_MS = 8 * 3600_000;
+const dayOf = (now: number) => Math.floor((now - DAY_STARTS_MS) / DAY_MS);
 
 /**
  * Keeps us inside a provider's free limits: a token bucket for requests per
@@ -30,13 +33,13 @@ export class Budget {
     this.backgroundPerDay = limits.perDay * (1 - RESERVE);
     this.savedUp = this.backgroundPerDay * BURST;
     this.refilledAt = now();
-    this.day = Math.floor(now() / DAY_MS);
+    this.day = dayOf(now());
   }
 
   take(priority: 'interactive' | 'background'): boolean {
     const now = this.now();
     const { perMinute, perDay } = this.limits;
-    const today = Math.floor(now / DAY_MS);
+    const today = dayOf(now);
     if (today !== this.day) {
       this.day = today;
       this.usedToday = 0;

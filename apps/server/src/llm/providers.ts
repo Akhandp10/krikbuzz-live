@@ -25,10 +25,16 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
   // The start of the error text explains a wrong model name or key, or which limit was reached.
   const detail = (await res.text().catch(() => '')).slice(0, 300);
   if (res.status === 429) {
-    const seconds = Number(res.headers.get('retry-after'));
+    const seconds = Number(res.headers.get('retry-after')) || waitIn(detail);
     throw new LlmError('rate-limited', `HTTP 429 ${detail}`, seconds > 0 ? seconds * 1000 : undefined);
   }
   throw new LlmError('unavailable', `HTTP ${res.status} ${detail}`);
+}
+
+/** Gemini says how long to wait only in its text: "Please retry in 39m33s". */
+function waitIn(text: string): number {
+  const [, h, m, s] = /retry in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/.exec(text) ?? [];
+  return Number(h ?? 0) * 3600 + Number(m ?? 0) * 60 + Number(s ?? 0);
 }
 
 /** Google's Interactions API. https://aistudio.google.com/docs/interactions */
