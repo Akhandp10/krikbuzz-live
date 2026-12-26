@@ -85,7 +85,12 @@ export function PredictPanel({ matchId, live }: { matchId: string; live: Live })
     mutationFn: ({ slot, bucket, token }: { slot: Slot; bucket: Bucket; token: string }) =>
       postPrediction(matchId, token, { innings: slot.innings, over: slot.over, bucket }),
     // Also after a refusal: the server knows better than this screen what is locked or taken.
-    onSettled: () => client.invalidateQueries({ queryKey: ['predictions', matchId] }),
+    onSettled: async () => {
+      // Right after login the list may still be loading. Its answer can be older than this pick,
+      // and invalidating alone would wait for it and keep it. So drop it first.
+      await client.cancelQueries({ queryKey: ['predictions', matchId] });
+      await client.invalidateQueries({ queryKey: ['predictions', matchId] });
+    },
   });
   const onPick = (slot: Slot, bucket: Bucket) =>
     withLogin(async (token) => {
