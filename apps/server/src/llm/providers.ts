@@ -22,12 +22,12 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
     if (signal.aborted) throw new LlmError('timeout');
     throw new LlmError('unavailable', (err as Error).message);
   }
+  // The start of the error text explains a wrong model name or key, or which limit was reached.
+  const detail = (await res.text().catch(() => '')).slice(0, 300);
   if (res.status === 429) {
     const seconds = Number(res.headers.get('retry-after'));
-    throw new LlmError('rate-limited', 'HTTP 429', seconds > 0 ? seconds * 1000 : undefined);
+    throw new LlmError('rate-limited', `HTTP 429 ${detail}`, seconds > 0 ? seconds * 1000 : undefined);
   }
-  // The start of the error text explains a wrong model name or key.
-  const detail = (await res.text().catch(() => '')).slice(0, 300);
   throw new LlmError('unavailable', `HTTP ${res.status} ${detail}`);
 }
 

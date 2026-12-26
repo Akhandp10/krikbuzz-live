@@ -56,3 +56,4 @@ Each entry: what we chose and why.
 - **The service worker stores no API answers at all.** The offline scorecard is a separate, clearly dated copy in localStorage, shown only when nothing can be loaded.
 - **The service worker is 50 lines of our own** instead of a plugin, because it only has to store a list of files whose names contain a hash.
 - **The win chance is a formula with three fitted numbers, not AI**, and is labelled "Estimate". On 600 simulated matches it was not fitted on, it said 9, 30, 50, 68 and 91 % on average in five groups, and 9, 27, 44, 67 and 92 % came true.
+- **Over recaps and suggested questions are code, not AI.** They cost nothing and are never wrong about the numbers. A test puts every suggestion through the real answer code at many moments of whole matches.
