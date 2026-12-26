@@ -9,8 +9,8 @@ visit takes about a minute)
 
 | Live test | Result |
 |---|---|
-| Contract test against the live link | 15 of 16 pass. The last one, admin rights, still needs the admin login: `TODO` |
-| 50 clients for 120 s against the live link | Pass: 53 balls, 0 missed, 0 repeated, 130 random cuts, live balls p50 86 ms, p95 166 ms, slowest 496 ms, longest time between balls 2307 ms |
+| Contract test against the live link | 16 of 16 pass |
+| 50 clients for 120 s against the live link | Pass: 53 balls, 0 missed, 0 repeated, 129 random cuts, live balls p50 83 ms, p95 173 ms, slowest 512 ms, longest time between balls 2372 ms |
 | Browser tests against the live link | 30 of 30 for the feed, scorecard, Ask, scoreboard and offline mode, in Chromium and WebKit |
 
 Run on 2026-12-26 from a laptop in India against Render's free plan in Singapore. All results further down are from local runs.

@@ -70,6 +70,8 @@ predictions are stored with a `run_no`.
 - **Server:** a new client joins the room first and only then is history read. Live balls wait in the
   client's `pending` list until the replay reaches them. Each client has a `lastSentSeq`, and the only
   function that sends balls refuses anything except `lastSentSeq + 1`.
+- **Snapshot first:** a client that asks for no history gets a snapshot. Chat or commentary that arrives while it is being read waits in
+  `held` and follows it.
 - **Memory:** the last 500 balls of a match are kept in memory, so most reconnects do not touch Postgres.
 - **Bus:** it may lose messages. The room sees the jump in `seq` and reads the missing balls from Postgres.
 - **Client:** it accepts only `lastSeq + 1`, reconnects with `since=lastSeq` and random backoff, and
