@@ -73,6 +73,7 @@ describe('commentary must be true to its ball', () => {
     ['a four that hides itself', 'Solanki pushes it away nicely.', four],
     ['four called six', 'Solanki hits Marwah for six, over the rope.', four],
     ['a four that goes over the rope', 'Four! Solanki launches Marwah over the rope.', four],
+    ['the end of an over', 'No run to finish the over from Marwah.', base],
     ['a wicket that hides itself', 'Solanki plays a loose shot to Marwah.', caught],
     ['the wrong dismissal', 'Solanki is bowled by Marwah!', caught],
     ['an invented total', 'Solanki hits four and moves to 87.', four],

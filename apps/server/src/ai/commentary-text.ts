@@ -80,6 +80,8 @@ const CLAIMS: [RegExp, (b: Ball) => boolean][] = [
   [/\b(six|maximum)\b/, (b) => b.runsBat === 6],
   [/\b(four)\b/, (b) => b.runsBat === 4],
   [/\b(boundary|ropes?|clears)\b/, (b) => b.runsBat === 4 || b.runsBat === 6],
+  // The model does not know which ball of the over this is, so only an innings can end: a batter's.
+  [/\b(finish\w*|ends?)\b/, (b) => b.wicket !== null],
   // A four reaches the rope, only a six goes over it.
   [/\b(over (the|that) (ropes?|boundary)|launch\w*|clears)\b/, (b) => b.runsBat === 6],
   // The bat met the ball if runs came off it, or if it was caught. Otherwise we do not know.
