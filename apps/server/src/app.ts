@@ -18,11 +18,11 @@ import { errorHandler, notFound } from './http/errors.js';
 import { noLlm } from './llm/client.js';
 import type { Llm } from './llm/types.js';
 import type { Logger } from './logger.js';
-import { matchRoutes } from './matches/routes.js';
+import { matchRoutes, type MatchEvents } from './matches/routes.js';
 import { predictionRoutes } from './predictions/routes.js';
 import type { Bus } from './realtime/bus.js';
 
-export interface AppDeps {
+export interface AppDeps extends MatchEvents {
   env: Env;
   db: Db;
   bus: Bus;
@@ -32,12 +32,10 @@ export interface AppDeps {
   /** Built here by default; passed in when the caller needs to close it. */
   chat?: ChatService;
   logger: Logger;
-  /** Called after an admin starts, pauses or resumes a match. */
-  onSimulationChange?: () => void;
 }
 
 export function createApp(deps: AppDeps): Express {
-  const { env, db, bus, logger, llm = noLlm, onSimulationChange = () => {} } = deps;
+  const { env, db, bus, logger, llm = noLlm } = deps;
   const chat = deps.chat ?? new ChatService({ db, bus, llm, logger });
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
@@ -95,7 +93,7 @@ export function createApp(deps: AppDeps): Express {
   const tokens = createTokens(env.JWT_SECRET);
   api.use('/auth', authRoutes(db, tokens, env));
   const guards = createGuards(db, tokens);
-  api.use('/matches', matchRoutes(db, guards, onSimulationChange));
+  api.use('/matches', matchRoutes(db, guards, deps));
   api.use('/matches', predictionRoutes(db, guards));
   api.use('/matches', chatRoutes(db, guards, chat));
   api.use('/matches', askRoutes(guards, new AskService(db, llm), env.ASK_RATE_LIMIT_PER_MINUTE));

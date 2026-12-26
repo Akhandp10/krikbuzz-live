@@ -1,20 +1,21 @@
 import { InningsSummary, type Ball, type MatchState, type SideMessage } from '@krikbuzz/shared';
 import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { CommentaryService } from '../../src/ai/commentary.js';
 import { isTrueToBall } from '../../src/ai/commentary-text.js';
 import { announceSummary, summaryTemplate } from '../../src/ai/summary.js';
 import { createApp } from '../../src/app.js';
-import { inningsSummaries, matches } from '../../src/db/schema.js';
-import { noLlm } from '../../src/llm/client.js';
+import { balls, inningsSummaries, matches } from '../../src/db/schema.js';
+import { Budget } from '../../src/llm/budget.js';
+import { LlmClient, noLlm } from '../../src/llm/client.js';
 import { LlmError, type Llm } from '../../src/llm/types.js';
 import { InProcessBus } from '../../src/realtime/bus.js';
 import { Hub } from '../../src/realtime/hub.js';
 import { bowlNextBall } from '../../src/sim/bowl.js';
 import { seededRng } from '../../src/sim/rng.js';
 import type { Bowled } from '../../src/sim/simulator.js';
-import { fakeLlm, never } from '../fake-llm.js';
+import { fakeLlm, fakeProvider, never } from '../fake-llm.js';
 import { addMatch, allBalls, call, createTestDb, listen, silentLogger, testEnv, until, type TestDb } from './helpers.js';
 
 let database: TestDb;
@@ -111,6 +112,133 @@ test('commentary: no LLM call when nobody is watching, but the ball has its line
   t.commentary(llm, 0).onBall(ball);
   expect(requests).toHaveLength(0);
   expect(t.lines()).toHaveLength(1);
+});
+
+/** Bowls some balls while nobody watches. Their template lines are final then. */
+async function unwatched(t: Awaited<ReturnType<typeof setup>>, service: CommentaryService, count: number) {
+  for (let i = 0; i < count; i++) service.onBall((await t.bowl()).ball);
+  expect(t.lines().every((l) => l.source === 'template')).toBe(true);
+}
+
+test('the first viewer gets AI lines for the last six balls at once, in one request, at most every two minutes', async () => {
+  const t = await setup();
+  const { llm, requests } = fakeLlm(honest);
+  let viewers = 0;
+  const service = t.commentary(llm, 0, { viewers: () => viewers });
+  await unwatched(t, service, 8);
+  expect(requests).toHaveLength(0);
+
+  viewers = 1;
+  await Promise.all([service.onFirstViewer(t.matchId), service.onFirstViewer(t.matchId)]);
+  expect(requests).toHaveLength(1);
+  expect((JSON.parse(requests[0]!.input) as { id: number }[]).map((b) => b.id)).toEqual([3, 4, 5, 6, 7, 8]);
+  const stored = await allBalls(database.db, t.matchId);
+  const ai = stored.filter((b) => b.commentarySource === 'ai');
+  expect(ai.length).toBeGreaterThan(2);
+  expect(ai.every((b) => b.seq >= 3 && isTrueToBall(b.commentary!, b))).toBe(true);
+  // Sent to whoever is there, and only the better lines.
+  expect(t.lines().filter((l) => l.source === 'ai').map((l) => l.ballSeq)).toEqual(ai.map((b) => b.seq));
+  expect(t.lines()).toHaveLength(8 + ai.length);
+
+  // They leave and somebody else comes: not again within two minutes, but after that yes.
+  await service.onFirstViewer(t.matchId);
+  expect(requests).toHaveLength(1);
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 121_000);
+  viewers = 0;
+  await unwatchedLater(t, service);
+  await service.onFirstViewer(t.matchId);
+  now.mockRestore();
+  expect(requests).toHaveLength(2);
+  service.close();
+});
+
+/** One more ball, which still counts as fresh two minutes from now. */
+async function unwatchedLater(t: Awaited<ReturnType<typeof setup>>, service: CommentaryService) {
+  const { ball } = await t.bowl();
+  await database.db.update(balls).set({ createdAt: new Date(Date.now()) }).where(and(eq(balls.matchId, t.matchId), eq(balls.seq, ball.seq)));
+  service.onBall(ball);
+}
+
+test('catching up for a first viewer: nothing without budget, for a match nobody bowls, or for balls already in work', async () => {
+  const t = await setup();
+  const { provider, requests } = fakeProvider(honest);
+  // Two requests a day leave background work less than one to start with.
+  const spent = new LlmClient([{ provider, budget: new Budget({ perMinute: 100, perDay: 2 }) }], silentLogger);
+  const poor = t.commentary(spent, 0);
+  await unwatched(t, poor, 6);
+  await poor.onFirstViewer(t.matchId);
+  expect(requests).toHaveLength(0);
+  expect((await allBalls(database.db, t.matchId)).every((b) => b.commentarySource === 'template')).toBe(true);
+
+  const { llm, requests: made } = fakeLlm(honest);
+  const old = t.commentary(llm, 0);
+  const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+  await old.onFirstViewer(t.matchId);
+  later.mockRestore();
+  expect(made).toHaveLength(0);
+
+  // Two balls are waiting for the usual batch of six. They must not be written about twice.
+  const busy = t.commentary(llm, 1, { batchWaitMs: 5_000, deadlineMs: 8_000 });
+  for (let i = 0; i < 2; i++) busy.onBall((await t.bowl()).ball);
+  await busy.onFirstViewer(t.matchId);
+  expect((JSON.parse(made[0]!.input) as { id: number }[]).map((b) => b.id)).toEqual([3, 4, 5, 6]);
+  busy.close();
+});
+
+test.each(HOSTILE.filter(([name]) => name !== 'hangs'))('catching up, when the LLM %s: the true template lines stay', async (_name, answer) => {
+  const t = await setup();
+  const service = t.commentary(fakeLlm(answer).llm, 0);
+  await unwatched(t, service, 6);
+  await service.onFirstViewer(t.matchId);
+  expect((await allBalls(database.db, t.matchId)).every((b) => b.commentarySource === 'template')).toBe(true);
+  expect(t.lines()).toHaveLength(6);
+});
+
+test('fans who poll count as viewers for 15 seconds, and get AI lines; health checks do not count', async () => {
+  const t = await setup();
+  const { llm, requests } = fakeLlm(honest);
+  const arrivals: string[] = [];
+  const hub: Hub = new Hub({ db: database.db, bus: t.bus, logger: silentLogger, proxyHops: 1, onFirstViewer: (id) => arrivals.push(id) });
+  const service = t.commentary(llm, 0, { viewers: (id: string) => hub.viewers(id), batchWaitMs: 5_000, deadlineMs: 8_000 });
+  const env = testEnv({ TRUST_PROXY_HOPS: '1' });
+  const web = await listen(createApp({ env, db: database.db, bus: t.bus, logger: silentLogger, onPoll: (id, req) => hub.polled(id, req) }));
+  hub.attach(web.server);
+  const ask = (path: string, ip: string) => fetch(web.base + path, { headers: { 'x-forwarded-for': ip } }).then((r) => r.text());
+  const poll = (ip: string) => ask(`/api/matches/${t.matchId}/balls?since=1`, ip);
+
+  await t.bowl();
+  for (const path of ['/api/health', '/api/health/details', '/api/matches', `/api/matches/${t.matchId}`, `/api/matches/${t.matchId}/balls`]) await ask(path, '1.1.1.1');
+  expect(hub.viewers(t.matchId)).toBe(0);
+  await ask('/api/matches/no-such-match/balls?since=1', '1.1.1.1');
+  expect(hub.viewers('no-such-match')).toBe(0);
+
+  await poll('1.1.1.1');
+  await poll('1.1.1.1');
+  expect(hub.viewers(t.matchId)).toBe(1);
+  await poll('2.2.2.2');
+  expect(hub.viewers(t.matchId)).toBe(2);
+  expect(arrivals).toEqual([t.matchId]);
+  // Their balls get AI lines, although nobody has a socket.
+  for (let i = 0; i < 6; i++) service.onBall((await t.bowl()).ball);
+  await until('the lines are final', () => t.lines().length === 6);
+  expect(requests).toHaveLength(1);
+
+  // The same fan on a socket is still one fan.
+  const ws = new WebSocket(`${web.base.replace('http', 'ws')}/ws?matchId=${t.matchId}&since=0`, { headers: { 'x-forwarded-for': '1.1.1.1', 'user-agent': 'node' } });
+  await until('the socket has joined', () => ws.readyState === WebSocket.OPEN);
+  await until('counted once', () => hub.viewers(t.matchId) === 2);
+  ws.close();
+
+  const later = vi.spyOn(Date, 'now');
+  const start = Date.now();
+  later.mockReturnValue(start + 14_000);
+  expect(hub.viewers(t.matchId)).toBeGreaterThan(0);
+  later.mockReturnValue(start + 16_000);
+  await until('the socket has left', () => hub.viewers(t.matchId) === 0);
+  later.mockRestore();
+  service.close();
+  await hub.close();
+  await web.close();
 });
 
 test('a client that replays from memory gets the upgraded commentary', async () => {

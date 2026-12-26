@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { balls } from '../db/schema.js';
+import { readRecentBalls } from '../matches/balls.js';
 import { noLlm } from '../llm/client.js';
 import type { Llm } from '../llm/types.js';
 import type { Logger } from '../logger.js';
@@ -76,12 +77,19 @@ export interface CommentaryOptions {
   maxBatch?: number;
   /** Every ball has its final line this long after it was bowled. */
   deadlineMs?: number;
+  /** At most one catch-up for a first viewer in this time, over all matches. */
+  catchUpEveryMs?: number;
 }
+
+/** Nobody bowls a match whose newest ball is older than this. */
+const STILL_PLAYED_MS = 60_000;
 
 interface Waiting {
   ball: Ball;
   since: number;
 }
+
+const keyOf = (ball: Ball) => `${ball.matchId} ${ball.seq}`;
 
 /**
  * Upgrades commentary in the background. Each ball is already stored and sent with
@@ -96,10 +104,13 @@ export class CommentaryService {
   private readonly opts: Required<CommentaryOptions>;
   private readonly waiting = new Map<string, { balls: Waiting[]; timer: NodeJS.Timeout }>();
   private closed = false;
+  /** Balls that wait for a line or are being written about, as "match seq". */
+  private readonly busy = new Set<string>();
+  private caughtUpAt = -Infinity;
 
   constructor(options: CommentaryOptions) {
     // Six balls take about 12 s to be bowled; the wait only matters if the match is paused.
-    this.opts = { batchWaitMs: 14_000, maxBatch: 6, deadlineMs: 20_000, ...options };
+    this.opts = { batchWaitMs: 14_000, maxBatch: 6, deadlineMs: 20_000, catchUpEveryMs: 120_000, ...options };
   }
 
   onBall(ball: Ball): void {
@@ -112,8 +123,36 @@ export class CommentaryService {
       batch = { balls: [], timer };
       this.waiting.set(ball.matchId, batch);
     }
+    this.busy.add(keyOf(ball));
     batch.balls.push({ ball, since: Date.now() });
     if (batch.balls.length >= this.opts.maxBatch) void this.flush(ball.matchId);
+  }
+
+  /**
+   * While nobody watches, balls keep their template line. So the first fan to arrive would wait half
+   * an over for the first AI line. Instead, the last balls are written about at once, in one request.
+   * It comes out of the same budget as every other line, so without budget nothing happens.
+   */
+  async onFirstViewer(matchId: string): Promise<void> {
+    const { db, llm, logger, maxBatch, deadlineMs, catchUpEveryMs } = this.opts;
+    if (this.closed || llm === noLlm || Date.now() - this.caughtUpAt < catchUpEveryMs) return;
+    this.caughtUpAt = Date.now(); // Before the first await, so that two fans cannot start two.
+    try {
+      const recent = await readRecentBalls(db, matchId, maxBatch);
+      if (Date.now() - (recent.at(-1)?.ts ?? 0) > STILL_PLAYED_MS) return;
+      const todo = recent.filter((b) => b.commentarySource === 'template' && !this.busy.has(keyOf(b)));
+      if (todo.length === 0) return;
+      for (const ball of todo) this.busy.add(keyOf(ball));
+      const lines = await this.write(todo, deadlineMs);
+      for (const ball of todo) {
+        const text = lines.get(ball.seq)?.trim();
+        // Their template lines were final. Only a better line is worth a message.
+        if (text !== undefined && isTrueToBall(text, ball)) await this.upgrade(ball, text);
+        this.busy.delete(keyOf(ball));
+      }
+    } catch (err) {
+      logger.error({ err, matchId }, 'could not catch up on commentary');
+    }
   }
 
   close(): void {
@@ -126,8 +165,10 @@ export class CommentaryService {
     if (!batch) return;
     this.waiting.delete(matchId);
     clearTimeout(batch.timer);
-    const lines = await this.write(batch.balls);
+    const timeLeft = batch.balls[0]!.since + this.opts.deadlineMs - Date.now();
+    const lines = await this.write(batch.balls.map((w) => w.ball), timeLeft);
     for (const { ball } of batch.balls) {
+      this.busy.delete(keyOf(ball));
       const text = lines.get(ball.seq)?.trim();
       if (text === undefined) this.announce(ball);
       else if (isTrueToBall(text, ball)) await this.upgrade(ball, text);
@@ -138,13 +179,9 @@ export class CommentaryService {
     }
   }
 
-  private async write(batch: Waiting[]): Promise<Map<number, string>> {
+  private async write(list: Ball[], timeLeftMs: number): Promise<Map<number, string>> {
     try {
-      return await writeLines(
-        this.opts.llm,
-        batch.map((w) => w.ball),
-        { timeoutMs: Math.max(500, batch[0]!.since + this.opts.deadlineMs - Date.now()), priority: 'background' },
-      );
+      return await writeLines(this.opts.llm, list, { timeoutMs: Math.max(500, timeLeftMs), priority: 'background' });
     } catch {
       return new Map(); // Already logged by the LLM client.
     }

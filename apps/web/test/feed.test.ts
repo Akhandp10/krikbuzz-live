@@ -287,6 +287,23 @@ test('three failed sockets with a working API: polls, keeps trying, and switches
   expect(t.getBalls).not.toHaveBeenCalled();
 });
 
+test('while polling, AI lines written after their ball still arrive', async () => {
+  const t = await liveAtFive();
+  t.sockets[0]!.onclose!();
+  for (let i = 1; i <= 2; i++) {
+    await tick(2_000);
+    t.sockets.at(-1)!.onclose!();
+  }
+  await tick();
+  expect(t.status()).toBe('polling');
+  t.getBalls.mockImplementation((since: number) =>
+    Promise.resolve([1, 2, 3, 4, 5, 6].filter((s) => s > since).map((s) => (s === 4 ? { ...ball(4), commentary: 'A fine line.', commentarySource: 'ai' as const } : ball(s)))),
+  );
+  await tick(3_100);
+  expect(t.seqs()).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(t.feed.getSnapshot().balls[3]).toMatchObject({ seq: 4, commentary: 'A fine line.', commentarySource: 'ai' });
+});
+
 test('sockets that hang or open without ever delivering count as failures too', async () => {
   const t = setup(5);
   t.feed.start();

@@ -37,7 +37,14 @@ const bus = new InProcessBus();
 if (env.REDIS_URL) logger.warn('REDIS_URL is set but the Redis bus is not built yet; using the in-process bus');
 const { llm, names: llmNames } = llmFromEnv(env, logger);
 const { db } = database;
-const hub = new Hub({ db, bus, logger, bowledHere: (id) => simulator.isBowling(id) });
+const hub = new Hub({
+  db,
+  bus,
+  logger,
+  bowledHere: (id) => simulator.isBowling(id),
+  proxyHops: env.TRUST_PROXY_HOPS,
+  onFirstViewer: (id) => void commentary.onFirstViewer(id),
+});
 const chat = new ChatService({ db, bus, llm, logger });
 const commentary = new CommentaryService({ db, bus, llm, logger, viewers: (id) => hub.viewers(id) });
 const simulator = new Simulator({
@@ -59,7 +66,11 @@ const simulator = new Simulator({
   },
 });
 const server = createServer(
-  createApp({ env, db, bus, llm, llmNames, chat, logger, onSimulationChange: () => simulator.poke() }),
+  createApp({
+    env, db, bus, llm, llmNames, chat, logger,
+    onSimulationChange: () => simulator.poke(),
+    onPoll: (id, req) => hub.polled(id, req),
+  }),
 );
 hub.attach(server);
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'listening'));

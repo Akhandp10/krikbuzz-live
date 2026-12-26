@@ -12,6 +12,7 @@ import type { Bus, BusEvent } from './bus.js';
 import { rightOfWay } from '../right-of-way.js';
 import { Semaphore } from '../semaphore.js';
 import { Room, toEntry, type Entry } from './room.js';
+import { visitorOf } from './visitor.js';
 
 /** Close codes a client can act on: 4xxx means "do not retry the same request". */
 export const CLOSE = { goingAway: 1001, internal: 1011, badRequest: 4400, unknownMatch: 4404 } as const;
@@ -31,10 +32,15 @@ export interface HubOptions {
   silenceMs?: number;
   /** Whether this process bowls the match, so that its bus carries the balls. */
   bowledHere?: (matchId: string) => boolean;
+  /** Trusted reverse proxies, needed to tell visitors apart. */
+  proxyHops?: number;
+  /** Called when somebody starts watching a match that nobody was watching. */
+  onFirstViewer?: (matchId: string) => void;
 }
 
 interface Client {
   ws: WebSocket;
+  visitor: string;
   matchId: string;
   state: 'replaying' | 'live';
   /** The next ball this client gets is always lastSentSeq + 1. */
@@ -57,9 +63,15 @@ const REPLAY_LOW_WATER_BYTES = 256 * 1024;
 const REPLAY_STALL_MS = 30_000;
 /** Replays share the pool with the simulator, so they may only use a few connections. */
 const MAX_REPLAY_READS = 4;
+/** A fan without a WebSocket asks for balls every 3 seconds. After this long without asking they have left. */
+export const POLLING_VIEWER_MS = 15_000;
+/** Only a limit for memory, should somebody invent visitors. */
+const MAX_POLLING_VIEWERS = 5_000;
 
 export class Hub {
   private readonly rooms = new Map<string, HubRoom>();
+  /** Fans who get their balls over REST: when each of them last asked, by match and visitor. */
+  private readonly polling = new Map<string, Map<string, number>>();
   private readonly wss: WebSocketServer;
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly unsubscribe: () => void;
@@ -76,6 +88,8 @@ export class Hub {
       presenceIntervalMs: 5_000,
       silenceMs: 3_000,
       bowledHere: () => true,
+      proxyHops: 0,
+      onFirstViewer: () => {},
       ...options,
     };
     this.wss = new WebSocketServer({
@@ -96,8 +110,29 @@ export class Hub {
     server.on('upgrade', (req, socket, head) => this.upgrade(req, socket, head));
   }
 
+  /** Everybody who watches: over a WebSocket, or by polling. Who does both counts once. */
   viewers(matchId: string): number {
-    return this.rooms.get(matchId)?.clients.size ?? 0;
+    const clients = this.rooms.get(matchId)?.clients ?? new Set<Client>();
+    const polling = this.polling.get(matchId);
+    if (!polling) return clients.size;
+    const connected = new Set([...clients].map((c) => c.visitor));
+    let count = clients.size;
+    for (const [visitor, at] of polling) {
+      if (Date.now() - at > POLLING_VIEWER_MS) polling.delete(visitor);
+      else if (!connected.has(visitor)) count += 1;
+    }
+    if (polling.size === 0) this.polling.delete(matchId);
+    return count;
+  }
+
+  /** Somebody asked for the balls of a match over REST. */
+  polled(matchId: string, req: IncomingMessage): void {
+    const nobody = this.viewers(matchId) === 0;
+    const visitors = this.polling.get(matchId) ?? new Map<string, number>();
+    const visitor = visitorOf(req, this.opts.proxyHops);
+    if (visitors.size >= MAX_POLLING_VIEWERS && !visitors.has(visitor)) return;
+    this.polling.set(matchId, visitors.set(visitor, Date.now()));
+    if (nobody) this.opts.onFirstViewer(matchId);
   }
 
   async close(): Promise<void> {
@@ -121,14 +156,14 @@ export class Hub {
     }
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       ws.on('error', () => ws.terminate());
-      this.connect(ws, url.searchParams).catch((err: unknown) => {
+      this.connect(ws, url.searchParams, visitorOf(req, this.opts.proxyHops)).catch((err: unknown) => {
         this.opts.logger.error({ err }, 'websocket connection failed');
         ws.close(CLOSE.internal, 'please reconnect');
       });
     });
   }
 
-  private async connect(ws: WebSocket, query: URLSearchParams): Promise<void> {
+  private async connect(ws: WebSocket, query: URLSearchParams, visitor: string): Promise<void> {
     // Refused after the upgrade, not during it: browsers cannot read a failed upgrade's status.
     const matchId = query.get('matchId');
     const since = SinceParam.optional().safeParse(query.get('since') || undefined);
@@ -143,8 +178,10 @@ export class Hub {
     // Join BEFORE reading history. From this moment every new ball lands in
     // `pending`, so nothing can fall between "read the past" and "follow live".
     const room = this.room(matchId);
-    const client: Client = { ws, matchId, state: 'replaying', lastSentSeq: 0, pending: [], held: since.data === undefined ? [] : null, alive: true };
+    const nobody = this.viewers(matchId) === 0;
+    const client: Client = { ws, visitor, matchId, state: 'replaying', lastSentSeq: 0, pending: [], held: since.data === undefined ? [] : null, alive: true };
     room.clients.add(client);
+    if (nobody) this.opts.onFirstViewer(matchId);
     ws.on('close', () => room.clients.delete(client));
     ws.on('pong', () => (client.alive = true));
 
@@ -303,7 +340,7 @@ export class Hub {
 
   private announcePresence(): void {
     for (const [matchId, room] of this.rooms) {
-      const viewers = room.clients.size;
+      const viewers = this.viewers(matchId);
       if (viewers === room.shownViewers) continue;
       room.shownViewers = viewers;
       this.broadcast(room, { type: 'presence', matchId, viewers });

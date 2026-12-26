@@ -34,6 +34,8 @@ const BACKOFF_MAX_MS = 15_000;
 /** Some networks block WebSockets. After this many failures in a row we also ask over REST. */
 const POLL_AFTER_FAILURES = 3;
 const POLL_MS = 3_000;
+/** AI lines come up to 20 seconds after their ball. So polling reads the last balls again. */
+const POLL_AGAIN = 12;
 /** A blocked connection can hang without ever failing. */
 const OPEN_TIMEOUT_MS = 8_000;
 /** Balls come every 2.5 s. After this much silence we check whether the socket is really alive. */
@@ -330,9 +332,12 @@ export class LiveFeed {
    */
   private async poll(): Promise<void> {
     try {
-      const balls = await this.deps.getBalls(this.snapshot.lastSeq);
+      const { lastSeq } = this.snapshot;
+      const read = await this.deps.getBalls(Math.max(0, lastSeq - POLL_AGAIN));
       if (!this.polling) return;
+      const balls = read.filter((b) => b.seq > lastSeq);
       this.accept(balls);
+      for (const b of read) if (b.commentarySource === 'ai') this.setCommentary(b.seq, b.commentary!, 'ai');
       this.set({ status: 'polling' });
       // What the socket would have told us at the start and end of an over.
       const newest = balls.at(-1);

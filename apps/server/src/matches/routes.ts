@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { SimulateInput, SinceParam } from '@krikbuzz/shared';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import type { Guards } from '../auth/middleware.js';
 import type { Db } from '../db/client.js';
 import { parse } from '../http/errors.js';
@@ -9,7 +9,14 @@ import { rightOfWay } from '../right-of-way.js';
 import { BALL_PAGE, readBallsAfter } from './balls.js';
 import { controlSimulation, getMatch, listMatches, matchDetails } from './service.js';
 
-export function matchRoutes(db: Db, guards: Guards, onSimulationChange: () => void): Router {
+export interface MatchEvents {
+  /** An admin started, paused or resumed a match. */
+  onSimulationChange?: () => void;
+  /** Somebody asked for balls after one they have, as fans without a WebSocket do every few seconds. */
+  onPoll?: (matchId: string, req: Request) => void;
+}
+
+export function matchRoutes(db: Db, guards: Guards, { onSimulationChange, onPoll }: MatchEvents): Router {
   const router = Router();
 
   router.get('/', async (_req, res) => void res.json({ matches: await listMatches(db) }));
@@ -21,6 +28,7 @@ export function matchRoutes(db: Db, guards: Guards, onSimulationChange: () => vo
   router.get('/:id/balls', async (req, res) => {
     const since = parse(SinceParam.default(0), req.query.since);
     const { id } = await getMatch(db, req.params.id);
+    if (since > 0) onPoll?.(id, req);
     // Read before the first byte goes out, so a database error can still be a clean 500.
     const first = await readBallsAfter(db, id, since);
     async function* body() {
@@ -47,7 +55,7 @@ export function matchRoutes(db: Db, guards: Guards, onSimulationChange: () => vo
 
   router.post('/:id/simulate', guards.requireAdmin, async (req, res) => {
     const result = await controlSimulation(db, req.params.id as string, parse(SimulateInput, req.body ?? {}));
-    onSimulationChange();
+    onSimulationChange?.();
     res.json(result);
   });
 
