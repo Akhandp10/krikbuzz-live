@@ -100,6 +100,7 @@ You need Docker, and about 20 minutes. The site is offline during steps 2 to 7.
 | Memory | 92 to 108 MB of 512 MB |
 | Found and fixed | Before the match got right of way over password hashing, bursts of signups had delayed two balls to 3.7 and 3.8 s |
 | A deploy while one fan was watching | Balls stayed at most 2.4 s apart and none was lost. The fan's old connection went silent and was cut, so they saw an 11 s pause before the missed balls arrived. The web client now checks a silent connection after 5 s |
+| Falling asleep | In the night of 26 December nobody visited, and the demo stood still for 178 and 228 minutes. It continued each time at the next `seq`. An uptime monitor prevents this |
 | Visitor addresses | `X-Forwarded-For` has three entries and the visitor is the third from the right, so `TRUST_PROXY_HOPS` is 3 |
 
 ## Measured locally under these limits
