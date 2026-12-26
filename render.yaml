@@ -25,6 +25,9 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Optional: used when Gemini fails or its daily budget is spent.
+      - key: GROQ_API_KEY
+        sync: false
       - key: GEMINI_FALLBACK_MODEL
         value: gemini-3.5-flash-lite
       # The free database has 256 MB of memory, and every connection costs some.

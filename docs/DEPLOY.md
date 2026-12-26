@@ -32,8 +32,8 @@ Measured with 1,280,000 real simulated balls, which is 37 days of non-stop play 
 1. Sign up at [render.com](https://render.com) with GitHub. Stay on the **Hobby** workspace, which is free.
 2. **New > Blueprint**, connect `Akhandp10/krikbuzz-live`, branch `main`.
 3. Render reads `render.yaml` and lists `krikbuzz-live` and `krikbuzz-db`. **Check that both say Free.**
-4. Enter the secrets it asks for: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8 characters or more) and `GEMINI_API_KEY`. The other values
-   are set by the Blueprint, and `JWT_SECRET` is generated.
+4. Enter the secrets it asks for: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8 characters or more), `GEMINI_API_KEY` and
+   optionally `GROQ_API_KEY` (see below). The other values are set by the Blueprint, and `JWT_SECRET` is generated.
 5. **Apply.** The first build takes several minutes. On its first start the app creates the tables and the matches.
 6. Note the date in the dashboard on which the database expires, and set a reminder five days before it.
 
@@ -47,6 +47,11 @@ npm run test:load -- --url https://<your-app>.onrender.com --clients 50 --durati
 **Client addresses.** Open `https://<your-app>.onrender.com/api/health/details`. `yourIp` must be your own public address, as shown
 by any "what is my IP" page. If it is not, change `TRUST_PROXY_HOPS` in `render.yaml`: count from the right in `forwardedFor`
 until you reach your address. A wrong value makes all visitors share one rate limit.
+
+**Groq as a fallback (optional).** When Gemini fails or its daily budget is spent, the app asks Groq. Without this key it uses templates
+and keywords instead. Create a free key at [console.groq.com/keys](https://console.groq.com/keys). Render asks for `sync: false` values only when a
+Blueprint is first created, so on an existing service add it by hand: `krikbuzz-live` > **Environment** > **Add Environment Variable** >
+`GROQ_API_KEY` > **Save and deploy**. Then `/api/health/details` lists `groq:openai/gpt-oss-20b` under `llm`.
 
 **Keeping it awake.** `demo` can only be live while the service is awake. A free uptime monitor that requests `/api/health` every
 5 to 10 minutes prevents sleeping. Render's docs neither forbid nor recommend this.
