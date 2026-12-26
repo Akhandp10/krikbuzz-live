@@ -5,6 +5,7 @@ import { createApp } from '../../src/app.js';
 import { InProcessBus } from '../../src/realtime/bus.js';
 import { matches } from '../../src/db/schema.js';
 import { seed } from '../../src/db/seed.js';
+import { startOf } from '../../src/matches/service.js';
 import { bowlNextBall } from '../../src/sim/bowl.js';
 import { addMatch, call, createTestDb, listen, range, silentLogger, testEnv, type TestDb } from './helpers.js';
 
@@ -47,6 +48,28 @@ test('the seed is repeatable and lists a live demo, an upcoming and a completed 
     ['kites-falcons', 'upcoming'],
     ['falcons-comets', 'completed'],
   ]);
+});
+
+test('the upcoming match is always in the future, however long the server runs', async () => {
+  const hour = 3600_000;
+  const first = new Date('2026-12-26T15:00:00Z');
+  const upcoming = { status: 'upcoming' as const, startsAt: first };
+  for (let now = first.getTime() - 24 * hour; now <= Date.parse('2027-02-01T00:00:00Z'); now += hour / 2) {
+    const start = startOf(upcoming, now)!;
+    expect(start.getTime()).toBeGreaterThan(now);
+    expect(start.getTime() - now).toBeLessThanOrEqual(24 * hour);
+    expect(start.toISOString()).toContain('T15:00:00');
+  }
+  expect(startOf({ ...upcoming, status: 'completed' }, first.getTime() + hour)).toEqual(first);
+
+  // The same through the API, with no restart and no seeding in between.
+  const lastWeek = new Date(Date.now() - 7 * 24 * hour);
+  await database.db.update(matches).set({ startsAt: lastWeek }).where(eq(matches.id, 'kites-falcons'));
+  const { matches: list } = (await get('/api/matches')).body;
+  const { match } = (await get('/api/matches/kites-falcons')).body;
+  for (const shown of [list.find((m: MatchSummary) => m.id === 'kites-falcons'), match]) {
+    expect(Date.parse(shown.startsAt)).toBeGreaterThan(Date.now());
+  }
 });
 
 test('match details include scoreboard, scorecard and latest seq, before and after play', async () => {

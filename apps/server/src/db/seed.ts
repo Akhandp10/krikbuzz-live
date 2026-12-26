@@ -1,5 +1,5 @@
 import { createMatch, type Ball, type MatchState } from '@krikbuzz/shared';
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { summaryTemplate } from '../ai/summary.js';
 import { upsertAdmin } from '../auth/service.js';
 import type { Env } from '../env.js';
@@ -33,7 +33,6 @@ export async function seed(db: Db, env: Env, logger: Logger): Promise<void> {
     // The demo must be live after every boot, whatever happened before.
     .onConflictDoUpdate({ target: matches.id, set: { simStatus: 'running', status: 'live' } });
 
-  const tomorrow = sql`date_trunc('hour', now()) + interval '1 day'`;
   await db
     .insert(matches)
     .values({
@@ -42,14 +41,10 @@ export async function seed(db: Db, env: Env, logger: Logger): Promise<void> {
       teams: [KITES, FALCONS],
       status: 'upcoming',
       oversPerInnings: 20,
-      startsAt: tomorrow,
+      // Only the first start time: matches/service.ts keeps it in the future.
+      startsAt: sql`date_trunc('hour', now()) + interval '1 day'`,
     })
     .onConflictDoNothing();
-  // An "upcoming" match must not show a start time in the past.
-  await db
-    .update(matches)
-    .set({ startsAt: tomorrow })
-    .where(and(eq(matches.status, 'upcoming'), lt(matches.startsAt, sql`now()`)));
 
   await seedCompletedMatch(db);
 }

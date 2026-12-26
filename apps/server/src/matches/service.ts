@@ -38,6 +38,17 @@ export const positionOf = (row: MatchRow): MatchPosition => ({
   loops: row.loops,
 });
 
+const DAY_MS = 24 * 3600_000;
+/**
+ * When a match starts. No real match stands behind the upcoming one, so its start moves on by whole
+ * days once it has passed. This is worked out for every request, so it holds however long the server runs.
+ */
+export function startOf({ status, startsAt }: Pick<MatchRow, 'status' | 'startsAt'>, now = Date.now()): Date | null {
+  if (!startsAt || status !== 'upcoming' || startsAt.getTime() > now) return startsAt;
+  const days = Math.floor((now - startsAt.getTime()) / DAY_MS) + 1;
+  return new Date(startsAt.getTime() + days * DAY_MS);
+}
+
 export function summarize(row: MatchRow): MatchSummary {
   const state = stateOf(row);
   return {
@@ -48,7 +59,7 @@ export function summarize(row: MatchRow): MatchSummary {
     oversPerInnings: row.oversPerInnings,
     currentRun: row.currentRun,
     lastSeq: row.lastSeq,
-    startsAt: row.startsAt?.toISOString() ?? null,
+    startsAt: startOf(row)?.toISOString() ?? null,
     score: state && toScore(state),
   };
 }
