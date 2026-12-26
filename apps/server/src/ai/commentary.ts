@@ -65,8 +65,9 @@ interface Waiting {
  * a template line, so nothing here can leave a ball without commentary: if the LLM
  * is slow, over budget or wrong, the template simply stays.
  *
- * Balls are collected for a few seconds and sent as one request. One request per
- * ball would be about 34,500 a day, far beyond any free limit.
+ * Six balls go out in one request. One request per ball would be about 34,500 a day,
+ * and even full batches are 5,800, far beyond any free limit. The budget therefore
+ * decides how many batches get AI lines and spreads them over the day (llm/budget.ts).
  */
 export class CommentaryService {
   private readonly opts: Required<CommentaryOptions>;
@@ -74,7 +75,8 @@ export class CommentaryService {
   private closed = false;
 
   constructor(options: CommentaryOptions) {
-    this.opts = { batchWaitMs: 4_000, maxBatch: 6, deadlineMs: 8_000, ...options };
+    // Six balls take about 12 s to be bowled; the wait only matters if the match is paused.
+    this.opts = { batchWaitMs: 14_000, maxBatch: 6, deadlineMs: 20_000, ...options };
   }
 
   onBall(ball: Ball): void {

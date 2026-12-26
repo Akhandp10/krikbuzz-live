@@ -119,8 +119,8 @@ GitHub Actions runs lint, typecheck, unit and integration tests and the build on
 - **After a hard crash** the next ball can be 4 to 5 seconds late, because the lease has to expire, plus the time a
   single instance needs to restart. No ball is lost.
   A normal restart does not have this delay.
-- **Free LLM plans are small, and sometimes slow.** One watched match uses about 11 requests a minute. When a request
-  hangs or the day's budget is used up, commentary comes from templates. The feed marks AI lines.
+- **Free LLM plans are small, and sometimes slow.** Commentary uses one request for six balls,
+  and its share of the budget is spread over the day. Without budget, or when a request hangs, a template line stays. The feed marks AI lines.
 - **The commentary check compares words, not meaning.** It refuses some good lines, and a wrong claim made without any
   telling word could pass.
 - **The chat word filter is not complete.** Without an LLM key, new or subtle abuse gets through.

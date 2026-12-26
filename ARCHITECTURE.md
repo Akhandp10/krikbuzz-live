@@ -116,13 +116,14 @@ The LLM never supplies a statistic. Each feature works without any API key.
 | Chat moderation | Say yes or no per message | The word filter has already run, and a missing answer never blocks the chat |
 
 **Commentary step by step.** A template line is stored in the ball transaction, so every ball has commentary
-from the start. After the broadcast, balls wait up to 4 seconds and go to the LLM together (6 at most). A line
+from the start. After the broadcast, six balls at a time go to the LLM in one request, which is about 12 seconds of play. A line
 that passes the check replaces the template in Postgres and in the hub's memory and is sent as a `commentary`
-message. After 8 seconds, or when nobody watches or the budget is used up, the template stays. The stored
+message. After 20 seconds, or when nobody watches or the budget is used up, the template stays. The stored
 `commentary_source` says which one it is.
 
 **Budgets.** `llm/budget.ts` limits requests per minute and per day for each provider. 40% is reserved for people
-who are waiting (chat, Ask). A 429 pauses that provider for as long as it asks, and the other one is used.
+who are waiting (chat, Ask). Commentary also gets its daily share little by little, so one
+open tab cannot use it up in an hour: a quarter can be saved up, the rest arrives evenly over the day. A 429 pauses that provider for as long as it asks, and the other one is used.
 
 ## Security
 
@@ -134,6 +135,6 @@ errors have one shape and never include a stack trace, and Helmet sets a content
 
 - One instance. The bus is in-process, and a second instance would learn of balls from Postgres up to a few seconds late.
 - After a hard crash the next ball can be 4 to 5 s late, because the lease has to expire first. No ball is lost.
-- Free LLM plans are small (Groq: 100 requests a day). When the day's budget is gone, commentary is template-only until midnight UTC.
+- Free LLM plans are small (Groq: 100 requests a day). With the default budgets and two Gemini models, about 35 minutes of watching get AI lines throughout, after that roughly one ball in ten.
 - The commentary check compares words, not meaning. It refuses some good lines, and a wrong claim made without any telling word could pass.
 - `balls` grows by about 8 MB a day and is never pruned, because `since` must be able to return every ball.

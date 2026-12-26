@@ -51,3 +51,5 @@ Each entry: what we chose and why.
 - **The match has right of way over heavy work** (`right-of-way.ts`). A password hash or a page of a long ball list does not start while a ball is being bowled or just before one is due. Found on the live server: with a tenth of a CPU, a burst of signups had delayed two balls to 3.7 and 3.8 s.
 - **On Render a ball comes every 2.3 s instead of 2.5 s**, for more distance to the 3 second limit on a slow processor.
 - **No build filter on Render.** Ignoring documents and tests looked useful, but a push whose last commit was documentation then skipped the code commits below it. A deploy without need costs a short pause; a missing one is hard to notice.
+- **Commentary waits for six balls** and may take 20 s instead of the 8 s in the brief. Smaller batches used the free daily budget within an hour. Nobody waits for it, because the template line is there from the start.
+- **Budgets are counted in memory**, so a restart starts them afresh. If that goes over the provider's own limit, its 429 pauses us.

@@ -58,25 +58,51 @@ test('user text is sent only as JSON data, never inside the instructions', async
   expect(requests[0]!.schema).toMatchObject({ type: 'object', required: ['ok'], additionalProperties: false });
 });
 
-test('budget: per minute, per day, and a reserve that background work cannot use', () => {
-  let now = 0;
-  const budget = new Budget({ perMinute: 10, perDay: 20 }, () => now);
+function budgetAt(limits: { perMinute: number; perDay: number }) {
+  const clock = { now: 0 };
+  const budget = new Budget(limits, () => clock.now);
   const takeAll = (p: 'interactive' | 'background') => {
     let n = 0;
     while (budget.take(p)) n += 1;
     return n;
   };
+  return { clock, budget, takeAll };
+}
+
+test('budget: per minute, with a reserve that background work cannot use', () => {
+  const { clock, takeAll } = budgetAt({ perMinute: 10, perDay: 1000 });
   expect(takeAll('background')).toBe(6);
   expect(takeAll('interactive')).toBe(4);
-  now = 6_000;
+  clock.now = 6_000;
+  expect(takeAll('background')).toBe(0);
   expect(takeAll('interactive')).toBe(1);
-  now = 120_000;
-  expect(takeAll('background')).toBe(1); // 12 of 20 used: the rest of the day is for people.
-  expect(takeAll('interactive')).toBe(8);
-  now = 240_000;
+});
+
+test('budget: per day', () => {
+  const { clock, takeAll } = budgetAt({ perMinute: 100, perDay: 20 });
+  expect(takeAll('interactive')).toBe(20);
+  clock.now = 12 * 3600_000;
   expect(takeAll('interactive')).toBe(0);
-  now = 25 * 3600_000;
-  expect(takeAll('interactive')).toBe(10);
+  clock.now = 25 * 3600_000;
+  expect(takeAll('interactive')).toBe(20);
+});
+
+test('budget: a tab left open all day still gets AI lines in the evening, and people keep their reserve', () => {
+  const { clock, budget } = budgetAt({ perMinute: 10, perDay: 500 });
+  const perHour: number[] = [];
+  for (let hour = 0; hour < 24; hour++) {
+    let used = 0;
+    // One request for every six balls: about four a minute.
+    for (let i = 0; i < 240; i++) {
+      clock.now = hour * 3600_000 + i * 15_000;
+      if (budget.take('background')) used += 1;
+    }
+    perHour.push(used);
+  }
+  expect(perHour[0]).toBeGreaterThan(80); // What was saved up covers the first 20 minutes in full.
+  expect(Math.min(...perHour)).toBeGreaterThanOrEqual(8);
+  expect(perHour.reduce((a, b) => a + b)).toBeLessThanOrEqual(300);
+  for (let i = 0; i < 9; i++) expect(budget.take('interactive')).toBe(true);
 });
 
 test('sliding window: five in ANY ten seconds, separately per key', () => {
