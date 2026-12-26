@@ -29,7 +29,8 @@ The last step has no `await` in it. JavaScript runs it in one go, so no ball can
 
 **How do I know it works?** `hub.test.ts` connects 200 clients at random points while balls are being bowled and checks
 that each one has every number once, in order. I also put the obvious bug in on purpose, and the test caught it three
-times out of three. The load test cuts sockets at random: 134 cuts in 120 seconds, no ball missed, none repeated.
+times out of three. The load test cuts sockets at random. On the live site, with 50 clients for 120 seconds: 130 cuts, no ball missed,
+none repeated, half of the live balls there within 87 ms and the slowest after 573 ms.
 
 ## 2. How do you stop the AI from inventing stats?
 
@@ -48,6 +49,9 @@ has to appear in the question (`service.ts`, `distrust`).
 - an outcome that did not happen, like "six" on a dot ball,
 - any word outside an approved list of about 530. The list has no words for things we never told it, like the keeper, an edge, a
   yorker or the crowd, so it cannot invent them (`ai/vocabulary.ts`).
+
+AI lines are only written while somebody watches. So when the first fan opens the match, the last six balls go to the AI at once, in one
+request. In a local test with a real AI the first of those lines came after 0.9 seconds.
 
 If a line is refused, the fan sees a template line, which was already stored together with the ball. So being strict costs
 us nothing. Templates are held to the same check in the tests, over more than 5,000 balls.

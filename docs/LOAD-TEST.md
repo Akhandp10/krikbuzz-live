@@ -12,6 +12,7 @@ Clients on a laptop in India, server on Render's free plan in Singapore. From th
 | 50 | 120 s | 53 | 2900 (2349) | 129 | 0 | 0 | 83.0 / 173.0 / 512.0 ms | 2372 ms | pass |
 | 50 | 120 s | 53 | 2900 (2379) | 128 | 0 | 0 | 86.5 / 112.5 / 637.5 ms | 2304 ms | pass |
 | 50 | 120 s | 53 | 2900 (2365) | 132 | 0 | 0 | 86.0 / 117.0 / 213.0 ms | 2384 ms | pass |
+| 50 | 120 s | 53 | 2900 (2386) | 130 | 0 | 0 | 86.5 / 137.5 / 572.5 ms | 2307 ms | pass |
 
 ## Local runs
 
