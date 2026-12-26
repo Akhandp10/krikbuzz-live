@@ -27,3 +27,15 @@ word filter.
 
 The check let through some lines that held no wrong number or name, but still said things we never told the model. These are now
 refused: field positions ("through the covers") and claims about earlier balls ("another four", "off the mark").
+
+## Allowed words instead of forbidden words (2026-12-26)
+
+Reading more lines showed details that no list of forbidden words had covered: "the crowd goes wild", "strikes again", "the umpire
+signals". Now a line may use only words from `ai/vocabulary.ts` and the names of that ball. Three batches of real
+`gemini-3.1-flash-lite` lines for all kinds of balls, judged by the final version of the check:
+
+| Batch | Kept |
+|---|---|
+| Strict prompt | 35 of 48 |
+| The same prompt, second batch | 33 of 42 |
+| Vocabulary in the prompt | 36 of 42 |

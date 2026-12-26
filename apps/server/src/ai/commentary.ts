@@ -7,24 +7,30 @@ import { noLlm } from '../llm/client.js';
 import type { Llm } from '../llm/types.js';
 import type { Logger } from '../logger.js';
 import type { Bus } from '../realtime/bus.js';
+import { vocabularyList } from './vocabulary.js';
 import { commentaryFacts, isTrueToBall } from './commentary-text.js';
 
 const Lines = z.object({ lines: z.array(z.object({ id: z.number().int(), text: z.string() })) });
 
 const SYSTEM = `You write live text commentary for a cricket match. The input is a JSON array with the facts of single balls.
-For every ball write ONE line in English of 8 to 20 words, and return it with the same id.
-Sound like an excited radio commentator: strong verbs, rhythm, feeling. Vary the opening and the verbs from ball to ball.
-Good: "Kiaan Solanki leans in and crunches it away for four, what a sound off the bat!"
-Dull, avoid: "Kiaan Solanki hits a four against Jaspreet Marwah."
+For every ball write ONE line in English of 6 to 16 words, and return it with the same id.
 
-Rules, checked by a program that discards lines that break them:
-- Use only the facts given for that ball. Do not add scores, totals, records, speeds, distances or events.
-- You do not know where the ball went: never name a field position or direction (covers, point, square, deep, leg side).
-- You do not know what happened before this ball: nothing like "another", "off the mark" or "still".
-- Never use the words today, again, boundary (say four or six), gone, or strikes. Say "run out" for a run-out and "caught" for a catch.
-- Name only the players given for that ball, spelled exactly as given. Begin the line with one of these names.
-- For a wicket, a four, a six, a wide, a no-ball or byes, say so with that word.
-- No other numbers, in digits or in words. No emoji, no quotes, no markup.`;
+You know only who bowled, who batted and the result. You did NOT see the ball. So never describe HOW it happened:
+no kind of shot, no kind of delivery, no line, length or speed, no edge, bat, pad, glove, stumps or keeper, no field position
+or direction, no running, diving or throwing, nothing about the crowd, the pitch or earlier balls.
+Put the energy into the moment instead: how big it is, how it feels, who is happy and who is not.
+
+Good: "Kiaan Solanki takes on Jaspreet Marwah and finds the rope, a brilliant four!"
+Good: "Jaspreet Marwah gives nothing away, no run for Kiaan Solanki."
+Good: "Huge moment, Kiaan Solanki is caught by Neel Fernandes and Jaspreet Marwah has the wicket!"
+Bad: "Solanki edges it past the keeper for four." (edge and keeper are invented)
+
+A program discards every line that breaks a rule.
+- Use ONLY words from this list, plus the names: ${vocabularyList}
+- Name only the players given for that ball, spelled exactly as given.
+- Say the result with its own word: four, six, wide, no-ball, bye, leg bye, no run, single, caught, bowled, lbw, stumped, run out.
+- No other numbers, in digits or in words. No emoji, no quotes, no markup.
+- Vary the opening and the words from ball to ball.`;
 
 /** Asks for one line per ball, by seq. The lines are NOT checked yet: see isTrueToBall. */
 export async function writeLines(

@@ -110,7 +110,7 @@ The LLM never supplies a statistic. Each feature works without any API key.
 
 | Feature | What the LLM may do | What stops a wrong fact |
 |---|---|---|
-| Commentary | Reword the facts of one ball | The line is refused if it has a number, name, outcome or role that is not in that ball |
+| Commentary | Reword the facts of one ball | A line may use only words from an approved vocabulary (`ai/vocabulary.ts`) and that ball's names. It has no words for things we never supply, such as edges, shots, the keeper or the crowd. Numbers, outcome and roles must match the ball too |
 | Ask | Choose one of 16 functions and its arguments | Our code runs the function on stored data and builds the sentence. A player the fan did not mention is not accepted |
 | Innings summary | Write text with placeholders such as `{top_scorer}` and pick 3 of our highlights | Any number or name of its own is refused. Our code fills in finished phrases that keep a player and their number together |
 | Chat moderation | Say yes or no per message | The word filter has already run, and a missing answer never blocks the chat |
@@ -136,5 +136,5 @@ errors have one shape and never include a stack trace, and Helmet sets a content
 - One instance. The bus is in-process, and a second instance would learn of balls from Postgres up to a few seconds late.
 - After a hard crash the next ball can be 4 to 5 s late, because the lease has to expire first. No ball is lost.
 - Free LLM plans are small (Groq: 100 requests a day). With the default budgets and two Gemini models, about 35 minutes of watching get AI lines throughout, after that roughly one ball in ten.
-- The commentary check compares words, not meaning. It refuses some good lines, and a wrong claim made without any telling word could pass.
+- The commentary check compares words, not meaning. It refuses some good lines, and moods such as "under pressure" are the model's own colour, not data.
 - `balls` grows by about 8 MB a day and is never pruned, because `since` must be able to return every ball.

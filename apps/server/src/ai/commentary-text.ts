@@ -1,4 +1,5 @@
 import type { Ball } from '@krikbuzz/shared';
+import { isVocabulary, unknownWords } from './vocabulary.js';
 import { isPlainLine, numbersIn, onlyTheseNames, wordCount } from './text-check.js';
 
 const MAX_WORDS = 25;
@@ -37,23 +38,23 @@ function resultInWords(b: Ball): string {
 
 /** Lines per outcome. {b} batter, {o} bowler, {f} fielder, {p} player out, {n} runs. */
 const LINES = {
-  dot: ['{o} keeps it tight and {b} cannot get it away.', 'Solid defence from {b}. No run.', '{b} finds the fielder off {o}. No run.', 'Good length from {o}, and {b} lets it settle.', '{o} beats the push from {b}. No run.', '{b} blocks it back to {o}.'],
-  one: ['{b} works {o} away for a single.', 'Pushed into the gap by {b} for a single.', '{b} takes a quick single off {o}.', 'A single to {b}, and the strike rotates.', '{b} nudges {o} off the pads for 1.'],
-  some: ['{b} finds the gap off {o} and they run {n}.', 'Good running! {n} more to {b}.', '{b} places it well and comes back for {n}.', '{o} is worked away by {b} for {n}.'],
-  four: ['Four! {b} finds the rope off {o}.', '{b} times it sweetly off {o} for four.', 'Too much width from {o}, and {b} puts it away for four.', 'Four more to {b}. That raced to the fence.', '{b} pierces the field for four.'],
-  six: ['Six! {b} launches {o} into the stands.', '{b} gets hold of {o} and it sails over the rope for six.', 'Six more to {b}! Clean as you like off {o}.', 'That is huge from {b}. Six.', '{o} overpitches and {b} sends it for six.'],
-  wide: ['{o} strays down the side. Wide.', 'Too far across from {o}, and it is called wide.', 'Wide from {o}. {b} leaves it alone.'],
-  wideRuns: ['Wide from {o}, and it gets away: {n} runs in all.', '{o} sprays it wide and it costs {n}.'],
-  noball: ['No-ball from {o}. A free hit is coming.', '{o} oversteps. No-ball, and a free hit to follow.'],
-  noballRuns: ['No-ball from {o}, and {b} hits it for {n} as well.', '{o} oversteps and {b} takes {n} off the bat.'],
-  bye: ['Past everyone! Byes taken off {o}: {n}.', 'It beats {b} and the keeper. Byes: {n}.'],
-  legbye: ['Off the pads of {b}. Leg byes: {n}.', '{o} finds the pad and they steal leg byes: {n}.'],
-  bowled: ['Bowled! {o} gets through {p}.', '{o} beats the swing of {p}. Bowled.', 'Timber! {o} has bowled {p}.'],
-  caught: ['Caught! {p} is gone, taken by {f} off {o}.', '{p} picks out {f}, and {o} has the wicket.', 'In the air, and caught by {f}. {o} removes {p}.'],
-  caughtBowled: ['Caught and bowled! {o} takes a sharp chance to remove {p}.', '{p} hits it straight back, and {o} holds on. Caught and bowled.'],
-  lbw: ['Lbw! {o} traps {p} in front.', '{p} is hit on the pad and given lbw. {o} strikes.'],
-  stumped: ['Stumped! {p} is drawn out by {o}, and {f} does the rest.', '{f} whips off the bails. {p} is stumped off {o}.'],
-  runout: ['Run out! {f} leaves {p} short of the crease.', 'Trouble between the wickets: {p} is run out by {f}.', '{p} is run out. Sharp work from {f}.'],
+  dot: ['{o} gives nothing away. No run for {b}.', 'No run. {b} has to wait.', '{o} keeps {b} quiet. No run.', 'Nothing for {b} this time. No run.', '{b} respects {o}. No run.', '{o} to {b}, no run.'],
+  one: ['{b} takes a single off {o}.', 'A single for {b}.', '{b} and {o}: 1 run to the batter.', '{b} picks up a single.', '{o} allows {b} a single.'],
+  some: ['{b} collects {n} off {o}.', 'Good work from {b}: {n} runs.', '{n} runs for {b}, and {o} has to answer.', '{b} takes {n} off {o}.'],
+  four: ['Four! {b} punishes {o}.', '{b} finds the rope off {o}. Four!', 'That is four, and {b} looks good.', '{o} pays for it: four to {b}.', '{b} hits {o} for four.'],
+  six: ['Six! {b} launches {o} over the rope.', '{b} takes on {o}, and it is six!', 'That is huge from {b}. Six!', 'Massive from {b}: six off {o}.', '{o} can only watch. Six for {b}!'],
+  wide: ['Wide from {o}.', '{o} gives away a wide.', 'That is a wide, and {b} gets a free run.'],
+  wideRuns: ['Wide from {o}, and it costs {n} runs.', 'A costly wide from {o}: {n} runs in all.'],
+  noball: ['No-ball from {o}. A free hit comes with it.', '{o} pays the penalty for a no-ball, and {b} gets a free hit.'],
+  noballRuns: ['No-ball from {o}, and {b} hits it for {n} as well.', 'A costly no-ball from {o}: {b} also takes {n}.'],
+  bye: ['Byes against {o}: {n}.', 'An extra for the batting side. Byes: {n}.'],
+  legbye: ['Leg byes against {o}: {n}.', 'An extra for the batting side. Leg byes: {n}.'],
+  bowled: ['Bowled! {o} gets {p}.', '{o} has bowled {p}. What a moment!', '{p} is bowled, and {o} celebrates.'],
+  caught: ['Caught! {f} takes the catch, and {o} gets {p}.', '{p} is caught by {f}. {o} has the wicket.', '{f} holds the catch. {p} is out, and {o} celebrates.'],
+  caughtBowled: ['Caught and bowled! {o} does it all to remove {p}.', '{o} takes the catch as well. {p} is caught and bowled.'],
+  lbw: ['Lbw! {o} traps {p}.', '{p} is out lbw. The wicket goes to {o}.'],
+  stumped: ['Stumped! {f} finishes it for {o}, and {p} is out.', '{p} is stumped by {f} off {o}.'],
+  runout: ['Run out! {f} gets {p}.', 'Trouble in the middle: {p} is run out by {f}.', '{p} is run out. {f} makes it count.'],
 } as const;
 
 function kindOf(b: Ball): keyof typeof LINES {
@@ -76,50 +77,51 @@ export function commentaryTemplate(b: Ball): string {
 
 /** Words that claim an outcome, and when the claim is true. */
 const CLAIMS: [RegExp, (b: Ball) => boolean][] = [
-  [/\b(six|sixer|maximum|into the (stands|crowd))\b/, (b) => b.runsBat === 6],
+  [/\b(six|maximum)\b/, (b) => b.runsBat === 6],
   [/\b(four)\b/, (b) => b.runsBat === 4],
-  [/\b(boundary|over the (rope|ropes|fence)|(to|finds|reaches|past|through|beats) the (rope|ropes|fence))\b/, (b) => b.runsBat === 4 || b.runsBat === 6],
-  [/\b(wicket|dismiss\w*|departs?|gone|walks? back|breakthrough|(is|gets?|given|he's) out|out!|removes?|strikes)\b/, (b) => b.wicket !== null],
-  [/\b(bowled|timber|castled|clean bowls)\b/, (b) => b.wicket?.type === 'bowled' || (b.wicket?.type === 'caught' && b.wicket.fielder === b.bowler)],
+  [/\b(boundary|ropes?|clears)\b/, (b) => b.runsBat === 4 || b.runsBat === 6],
+  // The bat met the ball if runs came off it, or if it was caught. Otherwise we do not know.
+  [
+    /\b(hits|blast\w*|crunch\w*|crush\w*|hammer\w*|launch\w*|slam\w*|smash\w*|smack\w*|thump\w*)\b/,
+    (b) => b.runsBat > 0,
+  ],
+  [/\bcrease\b/, (b) => b.wicket?.type === 'runout' || b.wicket?.type === 'stumped'],
+  [/\bstumps\b/, (b) => b.wicket?.type === 'bowled' || b.wicket?.type === 'stumped'],
+  [/\b(wickets?|dismiss(es|ed|al)?|departs?|gone|falls?|breakthrough|(is|gets?|given|goes|and) out|out!|removes?|strikes?|struck|traps?|celebrat\w+)\b/, (b) => b.wicket !== null],
+  [/\b(bowled)\b/, (b) => b.wicket?.type === 'bowled' || (b.wicket?.type === 'caught' && b.wicket.fielder === b.bowler)],
   [/\b(caught|catch|catches)\b/, (b) => b.wicket?.type === 'caught'],
-  [/\b(lbw|leg before|plumb)\b/, (b) => b.wicket?.type === 'lbw'],
-  [/\b(stumped|stumping)\b/, (b) => b.wicket?.type === 'stumped'],
+  [/\b(lbw|traps?)\b/, (b) => b.wicket?.type === 'lbw'],
+  [/\b(stumped)\b/, (b) => b.wicket?.type === 'stumped'],
   [/\brun[ -]out\b/, (b) => b.wicket?.type === 'runout'],
-  [/\b(dot|no runs?|scoreless|blocks?|blocked|defends?|defended|beaten|misses|missed)\b/, (b) => b.runsBat === 0],
+  [/\bno runs?\b/, (b) => b.totalRuns === 0],
   [/\bsingle\b/, (b) => b.runsBat === 1 || (b.runsBat === 0 && b.extrasRuns === 1 && b.extrasType !== 'wide')],
   [/\bwides?\b(?! (of|open|long|mid))/, (b) => b.extrasType === 'wide'],
-  [/\b(no[ -]ball|oversteps?|overstepped)\b/, (b) => b.extrasType === 'noball'],
+  [/\bno[ -]ball\b/, (b) => b.extrasType === 'noball'],
   [/\bfree[ -]hit\b/, (b) => b.freeHit || b.extrasType === 'noball'],
   [/\bleg[ -]byes?\b/, (b) => b.extrasType === 'legbye'],
   [/(?<!leg[ -])\bbyes?\b/, (b) => b.extrasType === 'bye'],
 ];
-/** Claims about anything beyond this one ball. We did not supply them, so they are invented. */
-const UNKNOWABLE =
-  /\b(fift(y|ies)|centur\w+|ton|hat[ -]?trick|maiden|duck|record|career|histor\w+|milestone|debut|consecutive|back[ -]to[ -]back|in a row|partnership|stand of|moves? (on )?to|reach\w*( his)? \d+|now on|target|chase|win|wins|won|lose|lost|series|tournament|drop(s|ped)?|review\w*|umpire|injur\w*|kph|mph|km|metres?|meters?|yards?|today|last (ball|over|match)|again|another|off the mark|open(s|ed)? (his|the) (account|scoring)|yet|still|continues?|keeps (going|coming))\b/;
-/** Where the ball went is not in our data either. */
-const FIELD_POSITION =
-  /\b(covers?|extra[ -]cover|point|square|mid[ -]?(wicket|on|off)|long[ -](on|off|leg)|fine leg|leg side|off side|third( man)?|slips?|gully|deep|infield|outfield|straight down|down the ground)\b/;
 /** What a line about this kind of ball has to mention, or it hides the only thing that matters. */
 const MUST_MENTION: [(b: Ball) => boolean, RegExp][] = [
-  [(b) => b.wicket !== null, /\b(wicket|out|gone|dismiss\w*|bowled|caught|lbw|leg before|stumped|departs?|removes?|catch|catches)\b/],
-  [(b) => b.wicket === null && b.runsBat === 6, /\b(six|6|sixer|maximum)\b/],
+  [(b) => b.wicket !== null, /\b(wicket|out|gone|dismiss\w*|bowled|caught|lbw|stumped|departs?|removes?|catch|catches)\b/],
+  [(b) => b.wicket === null && b.runsBat === 6, /\b(six|6|maximum)\b/],
   [(b) => b.wicket === null && b.runsBat === 4, /\b(four|4|boundary)\b/],
   [(b) => b.extrasType === 'wide' && !b.wicket, /\bwide\b/],
-  [(b) => b.extrasType === 'noball' && !b.wicket, /\bno[ -]ball|oversteps?/],
+  [(b) => b.extrasType === 'noball' && !b.wicket, /\bno[ -]ball/],
   [(b) => b.extrasType === 'bye' || b.extrasType === 'legbye', /\bbyes?\b/],
 ];
-const BATTER_ONLY = 'hits|drives|smashes|launches|pulls|cuts|sweeps|flicks|lofts|slams|punches|whips|nudges|works|pushes|taps|blocks|defends|swings|carves|edges|guides';
-const BOWLER_ONLY = 'bowls|delivers|traps|strikes|removes|dismisses|oversteps|sprays|strays|beats';
+const BATTER_ONLY = 'hits|smashes|launches|slams|hammers|blasts|crunches|smacks|thumps|scores|adds|collects|punishes';
+const BOWLER_ONLY = 'bowls|delivers|traps|strikes|removes|dismisses|concedes';
 
 /** True only if the line says nothing that this ball's facts do not support. */
 export function isTrueToBall(line: string, b: Ball): boolean {
   if (!isPlainLine(line) || wordCount(line) > MAX_WORDS) return false;
   const names = [b.batter, b.bowler, b.wicket?.playerOut, b.wicket?.fielder].filter((n): n is string => Boolean(n));
-  if (!onlyTheseNames(line, names)) return false;
+  if (!onlyTheseNames(line, names, isVocabulary)) return false;
   if (!numbersIn(line).every((n) => [b.runsBat, b.extrasRuns, b.totalRuns].includes(n))) return false;
 
   const lower = line.toLowerCase();
-  if (UNKNOWABLE.test(lower) || FIELD_POSITION.test(lower)) return false;
+  if (unknownWords(line, names).length > 0) return false;
   if (CLAIMS.some(([words, holds]) => words.test(lower) && !holds(b))) return false;
   if (MUST_MENTION.some(([applies, words]) => applies(b) && !words.test(lower))) return false;
 

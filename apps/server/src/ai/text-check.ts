@@ -67,7 +67,11 @@ const partOf = (run: string[], name: string) => ` ${name} `.includes(` ${run.joi
  * True if every capitalised word belongs to one of the allowed names. Neighbouring
  * words must come from the SAME name, so mixing two players into a new one fails.
  */
-export function onlyTheseNames(text: string, allowed: readonly string[]): boolean {
+export function onlyTheseNames(
+  text: string,
+  allowed: readonly string[],
+  isOrdinary: (word: string) => boolean = (word) => COMMON.has(word),
+): boolean {
   // Another alphabet has no capitals to look for, so names could hide in it.
   if (/[^\p{Script=Latin}\p{N}\p{P}\p{Zs}\p{Sc}]/u.test(text)) return false;
   interface Run {
@@ -96,7 +100,7 @@ export function onlyTheseNames(text: string, allowed: readonly string[]): boolea
     if (isName(words)) return true;
     const [first, ...rest] = words as [string, ...string[]];
     const shouted = first.length > 1 && first === first.toUpperCase();
-    return (startsSentence || shouted) && COMMON.has(first.toLowerCase()) && isName(rest);
+    return (startsSentence || shouted) && isOrdinary(first.toLowerCase()) && isName(rest);
   });
 }
 

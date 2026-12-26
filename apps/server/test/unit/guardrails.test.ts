@@ -41,10 +41,10 @@ const caught: Ball = { ...base, wicket: { type: 'caught', playerOut: 'Kiaan Sola
 
 describe('commentary must be true to its ball', () => {
   test.each<[string, Ball]>([
-    ['Solanki defends it back to Marwah.', base],
-    ['Kiaan Solanki leans in and crunches Marwah away for four, what a sound off the bat!', four],
+    ['Marwah gives nothing away, no run for Solanki.', base],
+    ['Kiaan Solanki takes on Marwah and finds the rope, a brilliant four!', four],
     ['Solanki launches Marwah over the rope for a massive six!', six],
-    ['Marwah strays down leg and that is a wide.', wide],
+    ['Marwah gives away a wide, and Solanki is pleased.', wide],
     ['Solanki is caught by Thevar, and Marwah has his wicket!', caught],
   ])('accepts: %s', (line, ball) => expect(isTrueToBall(line, ball)).toBe(true));
 
@@ -61,6 +61,18 @@ describe('commentary must be true to its ball', () => {
     ['an invented total in words', 'Solanki hits four to reach thirty-one.', four],
     ['an invented speed', 'Marwah at 145 kph, and Solanki blocks.', base],
     ['an invented milestone', 'Solanki hits four to bring up his century!', four],
+    // Details we never supply. The vocabulary has no words for them, so none has to be listed.
+    ['the keeper', 'No run, and the keeper collects it.', base],
+    ['an edge', 'Solanki gets an edge and it runs away for four!', four],
+    ['a ball that beats the bat', 'Marwah beats the bat, no run.', base],
+    ['a kind of shot', 'Solanki drives Marwah for four!', four],
+    ['a kind of delivery', 'Marwah finds the yorker, no run for Solanki.', base],
+    ['the length', 'Short from Marwah, and Solanki hits it for six!', six],
+    ['a diving catch', 'Solanki is caught by a diving Thevar! Marwah has the wicket.', caught],
+    ['the crowd', 'Solanki hits a six and the crowd goes wild!', six],
+    ['a near miss', 'Solanki survives, no run from Marwah.', base],
+    ['the weather', 'No run from Marwah under grey clouds.', base],
+    ['a hit on a dot ball', 'Solanki hits it, but no run.', base],
     ['an invented direction', 'Solanki drives Marwah through the covers for four!', four],
     ['a claim about earlier balls', 'Solanki crunches another four off Marwah!', four],
     ['a claim about the innings', 'Solanki hits four to get off the mark.', four],

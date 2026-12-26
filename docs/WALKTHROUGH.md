@@ -46,7 +46,8 @@ has to appear in the question (`service.ts`, `distrust`).
 - a number that is not in this ball, also when written as a word,
 - a name that is not in this ball, also two real names mixed into one,
 - an outcome that did not happen, like "six" on a dot ball,
-- something we never told it, like a century or a dropped catch.
+- any word outside an approved list of about 600. The list has no words for things we never told it, like the keeper, an edge, a
+  yorker or the crowd, so it cannot invent them (`ai/vocabulary.ts`).
 
 If a line is refused, the fan sees a template line, which was already stored together with the ball. So being strict costs
 us nothing. Templates are held to the same check in the tests, over more than 5,000 balls.
@@ -59,7 +60,7 @@ number together.
 **How do I know it works?** `guardrails.test.ts` and `ai.test.ts` use a fake AI that lies: it invents numbers and players,
 returns broken JSON, hangs, and answers 429. In every case the user sees correct facts or an honest "I can't answer that".
 
-**What it cannot do.** The commentary check looks at words, not meaning. A wrong claim made without any telling word could pass.
+**What it cannot do.** The commentary check looks at words, not meaning, so moods like "under pressure" are the model's own colour.
 Trying it with the real Gemini model showed why
 reading the output matters: it wrote "through the covers" and "gets off the mark", which are not numbers or names, but which
 we never told it. Those are refused now. In that one-minute test with 50 fans, 17 of 22 balls got an AI line and the other 5 kept
