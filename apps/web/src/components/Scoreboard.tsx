@@ -225,7 +225,7 @@ export function Scoreboard({ live, match }: { live: LiveSnapshot; match: Match |
                 </div>
               </div>
             </div>
-            <div className="seam -mx-4 -mb-2 text-marigold/60" aria-hidden="true" />
+            <div className="seam -mx-4 -mb-2 text-marigold/60 lg:mt-4" aria-hidden="true" />
           </>
         ) : status === 'connecting' ? (
           <div className="mt-4 mb-3 grid gap-3" aria-hidden="true">
