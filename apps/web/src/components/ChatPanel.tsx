@@ -83,7 +83,7 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
   }
 
   return (
-    <section aria-labelledby="chat-title" className="flex h-[max(24rem,calc(100dvh-19rem))] flex-col">
+    <section aria-labelledby="chat-title" className="flex h-[max(24rem,calc(100dvh-9rem))] flex-col">
       <h2 id="chat-title" className="px-4 pt-4 pb-2 font-score text-2xl font-bold">
         Fan chat
       </h2>

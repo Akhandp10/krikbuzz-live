@@ -6,7 +6,7 @@ import { savedTime, type SavedMatch } from './saved.js';
 export function OfflineMatch({ saved, onRetry }: { saved: SavedMatch; onRetry: () => void }) {
   const { scoreboard, scorecard } = saved.details;
   return (
-    <section aria-labelledby="offline-title" className="bg-card lg:rounded-xl" data-testid="offline">
+    <section aria-labelledby="offline-title" className="rounded-2xl border border-line bg-card" data-testid="offline">
       <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
         <div>
           <h2 id="offline-title" className="font-score text-2xl font-bold">

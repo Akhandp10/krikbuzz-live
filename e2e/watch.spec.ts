@@ -73,7 +73,8 @@ test('scrolling down holds the list and offers the new balls', async ({ page }) 
   await isLive(page);
   // Needs enough history to scroll.
   await expect.poll(async () => (await seqs(page)).length, { timeout: 30_000 }).toBeGreaterThan(12);
-  await page.mouse.wheel(0, 600);
+  // Past the top of the feed, which starts below the scoreboard.
+  await page.getByTestId('feed').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + 200));
   const button = page.getByRole('button', { name: /new ball/ });
   await expect(button).toBeVisible();
   const held = await newest(page);

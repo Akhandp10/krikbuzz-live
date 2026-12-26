@@ -5,60 +5,99 @@
   --font-score: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --color-page: var(--page);
   --color-card: var(--card);
+  --color-raised: var(--raised);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-board: var(--board);
-  --color-board-ink: #f6f3ff;
-  --color-board-muted: #bfb6de;
-  --color-marigold: #ffb52e;
-  --color-marigold-ink: #2a1a00;
-  --color-four: #0b6f6a;
-  --color-wicket: #bd2138;
-  --color-danger: var(--danger);
-  --animate-pop: pop 320ms ease-out;
-  --animate-wicket: wicket 900ms ease-out;
-  @keyframes wicket {
+  --color-danger: var(--wicket-text);
+  /* The one accent for actions. Events have their own colours, so they never look like buttons. */
+  --color-marigold: #f5b83d;
+  --color-marigold-ink: #231800;
+  /* Events: a fill for badges and a readable tone for text. Always with a word or shape as well. */
+  --color-four: #10b981;
+  --color-four-ink: #03150e;
+  --color-four-text: var(--four-text);
+  --color-six: #a78bfa;
+  --color-six-ink: #150a2e;
+  --color-six-text: var(--six-text);
+  --color-wicket: #d81f48;
+  --color-wicket-text: var(--wicket-text);
+  /* Only for text that an AI really wrote. */
+  --color-ai-text: var(--ai-text);
+
+  --animate-roll: roll 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-enter: enter 200ms ease-out;
+  --animate-glow: glow 1100ms ease-out forwards;
+  @keyframes roll {
     from {
-      background: var(--color-wicket);
+      transform: translateY(0.35em);
+      opacity: 0;
     }
   }
-  @keyframes pop {
-    40% {
-      transform: scale(1.12);
+  @keyframes enter {
+    from {
+      transform: translateY(6px);
+      opacity: 0;
+    }
+  }
+  @keyframes glow {
+    15% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
     }
   }
 }
 
+/* Dark is the default, also before any script has run, so nothing flashes white. */
 :root {
-  color-scheme: light;
-  --page: #eceaf3;
-  --card: #fbfaff;
-  --ink: #1d1733;
-  --muted: #5b5475;
-  --line: #d3cde3;
-  --board: #211a3d;
-  --danger: #a81a30;
-}
-:root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #120e22;
-  --card: #1c1633;
-  --ink: #efebff;
-  --muted: #aaa2c9;
-  --line: #372e59;
-  --board: #2a2052;
-  --danger: #ff9aa8;
+  --page: #0b0f19;
+  --card: #121826;
+  --raised: #1b2436;
+  --ink: #e9eef8;
+  --muted: #9eabc2;
+  --line: #26314a;
+  --four-text: #34d399;
+  --six-text: #c4b5fd;
+  --wicket-text: #fb8298;
+  --ai-text: #67d3f5;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --page: #f2f5fa;
+  --card: #ffffff;
+  --raised: #eaeff7;
+  --ink: #0f172a;
+  --muted: #4a5770;
+  --line: #d5ddea;
+  --four-text: #047857;
+  --six-text: #6d28d9;
+  --wicket-text: #b4153c;
+  --ai-text: #0b5f94;
 }
 
 body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
+  /* Scores change all the time. Digits of equal width keep everything else still. */
+  font-variant-numeric: tabular-nums;
 }
 :focus-visible {
   outline: 3px solid var(--color-marigold);
   outline-offset: 2px;
+}
+
+.ai-tag {
+  background: linear-gradient(100deg, #22d3ee, #818cf8);
+  color: #06101f;
+}
+/* A short light over the scoreboard after a four, a six or a wicket. Never covers text for long. */
+.glow {
+  background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--glow) 45%, transparent), transparent 70%);
+  box-shadow: inset 0 0 0 2px var(--glow);
 }
 
 /* The stitching of a cricket ball: two rows of slanted threads along a seam. */

@@ -17,26 +17,26 @@ export function MatchNav({ current }: { current: string }) {
     refetchInterval: 60_000,
   });
   return (
-    <nav aria-label="Matches" className="flex gap-2 overflow-x-auto px-4 pb-3">
+    <nav aria-label="Matches" className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none]">
       {data?.map((m) => (
         <a
           key={m.id}
           href={matchHref(m.id)}
           onClick={followLink}
           aria-current={m.id === current ? 'page' : undefined}
-          className="min-h-11 shrink-0 rounded-lg border border-line px-3 py-1.5 leading-tight aria-[current=page]:border-ink aria-[current=page]:bg-card"
+          className="flex min-h-11 max-w-[17rem] shrink-0 snap-start items-center gap-2 rounded-full border border-line bg-card px-4 text-sm transition-colors aria-[current=page]:border-marigold aria-[current=page]:bg-raised"
         >
-          <span className="block font-score text-lg font-semibold">{m.teams.map((t) => t.short).join(' v ')}</span>
-          <span className="block text-sm text-muted">{subtitle(m)}</span>
+          <span className="font-score text-lg font-semibold whitespace-nowrap">{m.teams.map((t) => t.short).join(' v ')}</span>
+          <span className="truncate text-muted">{subtitle(m)}</span>
         </a>
       ))}
       {!data &&
         (isError ? (
-          <button type="button" onClick={() => void refetch()} className="min-h-14 cursor-pointer underline">
+          <button type="button" onClick={() => void refetch()} className="min-h-11 cursor-pointer underline">
             Matches did not load. Try again
           </button>
         ) : (
-          [1, 2, 3].map((i) => <div key={i} className="skeleton h-14 w-32 shrink-0" aria-hidden="true" />)
+          [1, 2, 3].map((i) => <div key={i} className="skeleton h-11 w-36 shrink-0 rounded-full" aria-hidden="true" />)
         ))}
     </nav>
   );

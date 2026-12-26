@@ -11,9 +11,10 @@ async function audit(page: Page, where: string) {
   expect(found).toEqual([]);
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`no WCAG A or AA problems that axe can find, ${colorScheme}, every tab and the login dialog`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+for (const theme of ['light', 'dark'] as const) {
+  test(`no WCAG A or AA problems that axe can find, ${theme}, every tab and the login dialog`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((t) => localStorage.setItem('krikbuzz.theme', t), theme);
     await page.goto('/match/falcons-comets');
     await expect(page.getByTestId('live-status')).toHaveText('Finished');
     for (const tab of TABS) {
@@ -67,16 +68,17 @@ test('keyboard only: reach a tab, predict, and return to the button after Escape
   expect(await focused()).toMatch(/runs in over/);
 });
 
-test('the theme switch works and is remembered', async ({ page }) => {
+test('dark is the default whatever the system prefers; the switch works and is remembered', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const light = await background();
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-  expect(await background()).not.toBe(light);
+  const dark = await background();
+  expect(dark).toBe('rgb(11, 15, 25)');
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  expect(await background()).toBe('rgb(242, 245, 250)');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
-  expect(await background()).not.toBe(light);
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+  expect(await background()).toBe('rgb(242, 245, 250)');
 });
 
 test('on a short landscape screen the scoreboard scrolls away and leaves room for the feed', async ({ page }) => {

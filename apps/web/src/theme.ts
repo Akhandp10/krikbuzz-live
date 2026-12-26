@@ -2,28 +2,23 @@ import { useSyncExternalStore } from 'react';
 
 type Theme = 'light' | 'dark';
 const KEY = 'krikbuzz.theme';
-const system = window.matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set<() => void>();
+/** Used when storage is blocked, so that the switch still works until the page is closed. */
+let fallback: Theme = 'dark';
 
-function chosen(): Theme | null {
+/** Dark unless the fan has chosen light. */
+function current(): Theme {
   try {
-    const value = localStorage.getItem(KEY);
-    return value === 'light' || value === 'dark' ? value : null;
+    return localStorage.getItem(KEY) === 'light' ? 'light' : fallback;
   } catch {
-    return null; // Storage is blocked: follow the system.
+    return fallback;
   }
 }
-const current = (): Theme => chosen() ?? (system.matches ? 'dark' : 'light');
 
 /** Called before the first render, so the page never shows in the wrong theme. */
 export function applyTheme(): void {
   document.documentElement.dataset.theme = current();
 }
-
-system.addEventListener('change', () => {
-  applyTheme();
-  listeners.forEach((l) => l());
-});
 
 export function useTheme(): [Theme, () => void] {
   const theme = useSyncExternalStore((l) => {
@@ -31,10 +26,11 @@ export function useTheme(): [Theme, () => void] {
     return () => listeners.delete(l);
   }, current);
   const toggle = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
     try {
-      localStorage.setItem(KEY, theme === 'dark' ? 'light' : 'dark');
+      localStorage.setItem(KEY, next);
     } catch {
-      return;
+      fallback = next;
     }
     applyTheme();
     listeners.forEach((l) => l());

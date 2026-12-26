@@ -12,6 +12,7 @@ import { Notice } from './components/Notice.js';
 import { PredictPanel } from './components/PredictPanel.js';
 import { Scoreboard } from './components/Scoreboard.js';
 import { ScorecardPanel } from './components/ScorecardPanel.js';
+import { Tabs } from './components/Tabs.js';
 import { ThemeButton } from './components/ThemeButton.js';
 import { useLiveFeed } from './live/useLiveFeed.js';
 import { OfflineMatch } from './offline/OfflineMatch.js';
@@ -92,32 +93,22 @@ function MatchView({ matchId }: { matchId: string }) {
     <>
       <Announcer live={live} />
       <AdminPanel matchId={matchId} match={details.data?.match} />
-      <Scoreboard live={live} match={details.data?.match.status} />
-      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
+      <Scoreboard live={live} match={details.data?.match} />
+      <div className="mt-3 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-4">
         {wide && (
-          <div className="rounded-xl bg-card">
+          <div className="rounded-2xl border border-line bg-card">
             <BallFeed live={live} />
           </div>
         )}
-        <div className="bg-card lg:rounded-xl">
-          <div className="flex border-b border-line" role="group" aria-label="Show">
-            {TABS.filter((t) => !wide || t.id !== 'live').map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className="min-h-12 flex-1 cursor-pointer border-b-4 border-transparent text-[0.95rem] font-semibold text-muted aria-pressed:border-ink aria-pressed:text-ink"
-              >
-                {t.label}
-              </button>
-            ))}
+        <div className="min-w-0">
+          <Tabs label="Show" tabs={TABS.filter((t) => !wide || t.id !== 'live')} value={tab} onChange={setTab} />
+          <div key={tab} className="mt-3 animate-enter rounded-2xl border border-line bg-card">
+            {tab === 'live' && <BallFeed live={live} />}
+            {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
+            {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
+            {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
+            {tab === 'ask' && <AskPanel matchId={matchId} />}
           </div>
-          {tab === 'live' && <BallFeed live={live} />}
-          {tab === 'scorecard' && <ScorecardPanel matchId={matchId} lastSeq={live.lastSeq} />}
-          {tab === 'predict' && <PredictPanel matchId={matchId} live={live} />}
-          {tab === 'chat' && <ChatPanel matchId={matchId} live={live} />}
-          {tab === 'ask' && <AskPanel matchId={matchId} />}
         </div>
       </div>
     </>
@@ -128,29 +119,26 @@ export function App() {
   const matchId = useMatchId();
   const { session, logout, withLogin } = useAuth();
   return (
-    <div className="mx-auto max-w-6xl pb-16 lg:px-6">
-      <header className="flex items-center justify-between gap-4 px-4 pt-2 pb-1">
-        <a href="/" onClick={followLink} className="font-score text-3xl leading-none font-bold">
+    <div className="mx-auto max-w-6xl px-3 pb-16 lg:px-6">
+      <header className="flex items-center justify-between gap-4 py-2">
+        <a href="/" onClick={followLink} className="flex min-h-11 items-center gap-2 font-score text-2xl font-bold">
+          <img src="/icon.svg" alt="" width="28" height="28" />
           Krikbuzz Live
         </a>
-        <div className="flex min-w-0 items-center gap-1">
-        <ThemeButton />
-        {session ? (
-          <p className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="truncate text-muted">{session.user.name}</span>
-            <button type="button" onClick={logout} className="min-h-11 shrink-0 cursor-pointer underline">
-              Log out
-            </button>
-          </p>
-        ) : (
-          <button type="button" onClick={() => withLogin(async () => {})} className="min-h-11 cursor-pointer text-sm underline">
-            Log in
+        <div className="flex min-w-0 items-center gap-1 text-sm">
+          <ThemeButton />
+          {session && <span className="truncate text-muted">{session.user.name}</span>}
+          <button
+            type="button"
+            onClick={session ? logout : () => withLogin(async () => {})}
+            className="min-h-11 shrink-0 cursor-pointer px-2 underline underline-offset-4"
+          >
+            {session ? 'Log out' : 'Log in'}
           </button>
-        )}
         </div>
       </header>
       <MatchNav current={matchId} />
-      <main>
+      <main className="mt-2">
         <MatchView key={matchId} matchId={matchId} />
       </main>
     </div>

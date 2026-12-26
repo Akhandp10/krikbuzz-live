@@ -2,12 +2,13 @@ import type { Ball } from '@krikbuzz/shared';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ballKind, groupByOver, outcome, type OverGroup } from '../describe.js';
 import type { Live } from '../live/useLiveFeed.js';
+import { AiTag } from './AiTag.js';
 import { BallBadge } from './BallBadge.js';
 import { Notice } from './Notice.js';
 import { SummaryCard } from './SummaryCard.js';
 
-/** Roughly the height of the sticky scoreboard. */
-const STICKY_BOARD_PX = 220;
+/** Height of the small scoreboard that slides in at the top. */
+const STICKY_BOARD_PX = 56;
 const STRONG = new Set(['wicket', 'six', 'four']);
 
 function BallRow({ ball }: { ball: Ball }) {
@@ -23,8 +24,8 @@ function BallRow({ ball }: { ball: Ball }) {
         </span>
         <span className={strong ? 'font-semibold' : ''}>{ball.commentary ?? outcome(ball)}</span>
         {ball.commentarySource === 'ai' && (
-          <span className="ml-1.5 rounded border border-line px-1 text-xs text-muted" title="This line was written by AI">
-            AI
+          <span className="ml-1.5">
+            <AiTag />
           </span>
         )}
       </p>
