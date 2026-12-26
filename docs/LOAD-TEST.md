@@ -4,12 +4,14 @@ Command: `npm run test:load -- --url <base> --clients 50 --duration 120`
 
 ## Live link, final runs (2026-12-26)
 
-Clients on a laptop in India, server on Render's free plan in Singapore. The second run tests the final code, with the contract test running at the same time.
+Clients on a laptop in India, server on Render's free plan in Singapore. From the second run on, the contract test ran at the same time. The last run tests the final code.
 
 | Clients | Duration | Balls | Delivered (live) | Cuts | Missed | Duplicate | p50 / p95 / max | Longest gap | Result |
 |---|---|---|---|---|---|---|---|---|---|
 | 50 | 120 s | 53 | 2900 (2356) | 130 | 0 | 0 | 85.5 / 165.5 / 495.5 ms | 2307 ms | pass |
 | 50 | 120 s | 53 | 2900 (2349) | 129 | 0 | 0 | 83.0 / 173.0 / 512.0 ms | 2372 ms | pass |
+| 50 | 120 s | 53 | 2900 (2379) | 128 | 0 | 0 | 86.5 / 112.5 / 637.5 ms | 2304 ms | pass |
+| 50 | 120 s | 53 | 2900 (2365) | 132 | 0 | 0 | 86.0 / 117.0 / 213.0 ms | 2384 ms | pass |
 
 ## Local runs
 

@@ -10,8 +10,8 @@ visit takes about a minute)
 | Live test | Result |
 |---|---|
 | Contract test against the live link | 16 of 16 pass |
-| 50 clients for 120 s against the live link | Pass: 53 balls, 0 missed, 0 repeated, 129 random cuts, live balls p50 83 ms, p95 173 ms, slowest 512 ms, longest time between balls 2372 ms |
-| Browser tests against the live link | 30 of 30 for the feed, scorecard, Ask, scoreboard and offline mode, in Chromium and WebKit |
+| 50 clients for 120 s against the live link | Pass: 53 balls, 0 missed, 0 repeated, 132 random cuts, live balls p50 86 ms, p95 117 ms, slowest 213 ms, longest time between balls 2384 ms |
+| Browser tests against the live link | 92 of 94 in Chromium and WebKit, without the tests that create accounts. Two failed on timing (a new match began, a ball was already on its way) and passed 8 of 8 each afterwards |
 
 Run on 2026-12-26 from a laptop in India against Render's free plan in Singapore. All results further down are from local runs.
 
