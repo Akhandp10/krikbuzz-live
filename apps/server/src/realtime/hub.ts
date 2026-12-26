@@ -41,6 +41,8 @@ interface Client {
   lastSentSeq: number;
   /** Live balls that arrived during the replay. */
   pending: Entry[];
+  /** Other messages held back until the snapshot is sent, which has to come first. Null once nothing is held. */
+  held: string[] | null;
   alive: boolean;
 }
 
@@ -141,13 +143,15 @@ export class Hub {
     // Join BEFORE reading history. From this moment every new ball lands in
     // `pending`, so nothing can fall between "read the past" and "follow live".
     const room = this.room(matchId);
-    const client: Client = { ws, matchId, state: 'replaying', lastSentSeq: 0, pending: [], alive: true };
+    const client: Client = { ws, matchId, state: 'replaying', lastSentSeq: 0, pending: [], held: since.data === undefined ? [] : null, alive: true };
     room.clients.add(client);
     ws.on('close', () => room.clients.delete(client));
     ws.on('pong', () => (client.alive = true));
 
     await room.log.ready;
     client.lastSentSeq = await this.startingPoint(matchId, room, ws, since.data);
+    for (const data of client.held ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(data);
+    client.held = null;
     await this.replay(room, client);
   }
 
@@ -272,7 +276,8 @@ export class Hub {
   private broadcast(room: HubRoom, message: ServerMessage): void {
     const data = JSON.stringify(message);
     for (const client of room.clients) {
-      if (client.ws.readyState === WebSocket.OPEN && !this.dropIfSlow(client)) client.ws.send(data);
+      if (client.held) client.held.push(data);
+      else if (client.ws.readyState === WebSocket.OPEN && !this.dropIfSlow(client)) client.ws.send(data);
     }
   }
 

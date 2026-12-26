@@ -201,7 +201,8 @@ const checks: [Group, string, () => Promise<void>][] = [
   }],
   ['chat', 'send, read back and receive live; needs a login; bad text is 400', async () => {
     const { token } = await newFan();
-    const text = `Lovely cover drive ${run}`;
+    // A number, not the random code: one that began with "bc", a Hindi swear word, got the message blocked.
+    const text = `Lovely cover drive ${Date.now()}`;
     const heard = listen('matchId=demo', (m) => m.some((x) => x.type === 'chat' && JSON.stringify(x).includes(text)));
     await new Promise((r) => setTimeout(r, 500));
     expectStatus(await call('POST', `${demo}/chat`, { text }, token), 201);

@@ -84,7 +84,7 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 |---|---|---|
 | `npm run typecheck`, `npm run lint` | | pass |
 | `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 429 pass |
-| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 98 pass |
+| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 99 pass |
 | `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
 | `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7 ms (50 clients, 60 s) |
 | `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 72 pass |

@@ -92,6 +92,31 @@ test('without since: a snapshot first, then only live balls', async () => {
   expect(fan.seqs()).toEqual([13, 14, 15]);
 });
 
+test('nothing overtakes the snapshot, and what arrived meanwhile follows it', async () => {
+  const { matchId, port, bowl, bus } = await setup();
+  await bowl(3);
+  const first = watch(port, `matchId=${matchId}&since=3`); // Opens the room, so later messages reach it.
+  await once(first.ws, 'open');
+  await pause(50);
+  let sent = 0;
+  const chatter = setInterval(() => {
+    const id = `00000000-0000-4000-8000-${String(++sent).padStart(12, '0')}`;
+    bus.publish({ kind: 'message', matchId, message: { type: 'chat_removed', matchId, id } });
+  }, 0);
+  try {
+    for (let i = 0; i < 20; i++) {
+      const fan = watch(port, `matchId=${matchId}`);
+      await until('messages after the snapshot', () => fan.messages.length > 3);
+      expect(fan.messages.map((m) => m.type).slice(0, 4)).toEqual(['snapshot', 'chat_removed', 'chat_removed', 'chat_removed']);
+      const ids = fan.messages.flatMap((m) => (m.type === 'chat_removed' ? [Number(m.id.slice(-12))] : []));
+      expect(ids).toEqual(range(ids[0]!, ids.at(-1)!));
+      fan.ws.close();
+    }
+  } finally {
+    clearInterval(chatter);
+  }
+});
+
 test('since ahead of the latest ball: only new live balls', async () => {
   const { matchId, port, bowl } = await setup();
   await bowl(5);
