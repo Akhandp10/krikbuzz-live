@@ -16,6 +16,9 @@ export function useMessages(feed: LiveFeed, handler: (message: SideMessage) => v
   useEffect(() => feed.onMessage((message) => latest.current(message)), [feed]);
 }
 
+/** For lists that the socket normally keeps fresh: how often to ask while there is none. */
+export const refetchWhilePolling = (live: LiveSnapshot, ms: number) => (live.status === 'polling' ? ms : false);
+
 export function useLiveFeed(matchId: string): Live {
   const feed = useMemo(
     () =>

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getLeaderboard } from '../api.js';
 import { useAuth } from '../auth/context.js';
-import { useMessages, type Live } from '../live/useLiveFeed.js';
+import { refetchWhilePolling, useMessages, type Live } from '../live/useLiveFeed.js';
 
 const SCOPES = [
   { id: 'match', label: 'All games' },
@@ -17,6 +17,7 @@ export function Leaderboard({ matchId, live }: { matchId: string; live: Live }) 
   const query = useQuery({
     queryKey: ['leaderboard', matchId, scope],
     queryFn: ({ signal }) => getLeaderboard(matchId, scope, signal),
+    refetchInterval: refetchWhilePolling(live, 10_000),
   });
   useMessages(live.feed, (m) => {
     if (m.type !== 'leaderboard') return;

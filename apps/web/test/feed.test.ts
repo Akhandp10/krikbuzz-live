@@ -253,6 +253,75 @@ test('says something every few minutes, so a free host does not fall asleep whil
   expect(t.sockets[0]!.sent).toHaveLength(before);
 });
 
+test('three failed sockets with a working API: polls, keeps trying, and switches back without gap or repeat', async () => {
+  const t = await liveAtFive();
+  t.sockets[0]!.onclose!();
+  for (let i = 1; i <= 2; i++) {
+    await tick(2_000);
+    t.sockets.at(-1)!.onclose!();
+  }
+  await tick();
+  expect(t.status()).toBe('polling');
+  t.server.latest = 7;
+  await tick(3_100);
+  expect(t.seqs()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  const before = t.sockets.length;
+  await tick(20_000);
+  expect(t.sockets.length).toBeGreaterThan(before);
+
+  // The network allows sockets again. This one replays from where it was opened.
+  t.server.latest = 9;
+  await tick(3_100);
+  const known = t.sockets.length;
+  while (t.sockets.length === known) await tick(200);
+  const socket = t.sockets.at(-1)!;
+  socket.onopen!();
+  await tick();
+  expect(t.status()).toBe('polling'); // Open is not enough: it has to deliver.
+  socket.balls(8, 9, 10);
+  await tick();
+  expect(t.status()).toBe('live');
+  expect(t.seqs()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  t.getBalls.mockClear();
+  await tick(4_000);
+  expect(t.getBalls).not.toHaveBeenCalled();
+});
+
+test('sockets that hang or open without ever delivering count as failures too', async () => {
+  const t = setup(5);
+  t.feed.start();
+  await tick();
+  await tick(9_000); // Never opened.
+  t.server.latest = 6;
+  for (let i = 0; i < 6 && t.status() !== 'polling'; i++) {
+    t.sockets.at(-1)!.onopen?.(); // Opens, then stays silent although a ball was bowled.
+    t.server.latest += 1;
+    await tick(9_000);
+  }
+  expect(t.status()).toBe('polling');
+  await tick(3_100);
+  expect(t.feed.getSnapshot().lastSeq).toBe(t.server.latest);
+});
+
+test('polling says reconnecting while the API is down as well, and recovers', async () => {
+  const t = await liveAtFive();
+  t.server.down = true;
+  t.sockets[0]!.onclose!();
+  for (let i = 1; i <= 2; i++) {
+    await tick(2_000);
+    t.sockets.at(-1)!.onclose!();
+  }
+  await tick(100);
+  expect(t.status()).toBe('reconnecting');
+  t.server.down = false;
+  await tick(3_100);
+  expect(t.status()).toBe('polling');
+  t.feed.stop();
+  t.getBalls.mockClear();
+  await tick(10_000);
+  expect(t.getBalls).not.toHaveBeenCalled();
+});
+
 test('backoff grows, has jitter and is capped', () => {
   expect(backoffDelay(0, 0)).toBe(250);
   expect(backoffDelay(0, 1)).toBe(500);

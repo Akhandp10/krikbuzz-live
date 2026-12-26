@@ -147,7 +147,7 @@ export function BallFeed({ live }: { live: Live }) {
         <Notice title="No connection" action="Try again" onAction={() => live.feed.wake()}>
           The feed will continue as soon as you are back online.
         </Notice>
-      ) : live.status === 'live' ? (
+      ) : live.status === 'live' || live.status === 'polling' ? (
         <Notice title="No balls yet">They will appear here as soon as play starts.</Notice>
       ) : (
         <div className="grid gap-3 p-4" role="status" aria-label="Loading balls">

@@ -12,9 +12,10 @@ function statusLabel(status: LiveStatus, match: MatchStatus | undefined): { text
     case 'catching-up':
       return { text: 'Catching up', dot: 'bg-board-muted' };
     case 'live':
+    case 'polling':
       if (match === 'completed') return { text: 'Finished', dot: 'bg-board-muted' };
       if (match === 'upcoming') return { text: 'Not started', dot: 'bg-board-muted' };
-      return { text: 'Live', dot: 'bg-marigold' };
+      return { text: status === 'polling' ? 'Live (slower connection)' : 'Live', dot: 'bg-marigold' };
   }
 }
 
@@ -61,7 +62,7 @@ function Chase({ score }: { score: Score }) {
 export function Scoreboard(props: { live: LiveSnapshot; match: MatchStatus | undefined }) {
   const { score, status, viewers } = props.live;
   const label = statusLabel(status, props.match);
-  const wicketJustFell = status === 'live' && props.live.balls.at(-1)?.wicket != null;
+  const wicketJustFell = (status === 'live' || status === 'polling') && props.live.balls.at(-1)?.wicket != null;
   return (
     <section
       aria-label="Scoreboard"

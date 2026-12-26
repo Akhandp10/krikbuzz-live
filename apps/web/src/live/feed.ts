@@ -1,7 +1,8 @@
 import { ServerMessage, type Ball, type InningsSummary, type Score, type SideMessage, type Slot } from '@krikbuzz/shared';
 import type { MatchDetails } from '../api.js';
 
-export type LiveStatus = 'connecting' | 'catching-up' | 'live' | 'reconnecting';
+/** `polling`: no WebSocket gets through, so the balls come over REST every few seconds. */
+export type LiveStatus = 'connecting' | 'catching-up' | 'live' | 'polling' | 'reconnecting';
 
 export interface LiveSnapshot {
   status: LiveStatus;
@@ -30,6 +31,11 @@ const FIRST_LOAD = 60;
 const KEEP = 400;
 const BACKOFF_BASE_MS = 500;
 const BACKOFF_MAX_MS = 15_000;
+/** Some networks block WebSockets. After this many failures in a row we also ask over REST. */
+const POLL_AFTER_FAILURES = 3;
+const POLL_MS = 3_000;
+/** A blocked connection can hang without ever failing. */
+const OPEN_TIMEOUT_MS = 8_000;
 /** Balls come every 2.5 s. After this much silence we check whether the socket is really alive. */
 const SILENCE_MS = 5_000;
 /**
@@ -70,6 +76,10 @@ export class LiveFeed {
   private stopped = true;
   private loaded = false;
   private attempt = 0;
+  /** Sockets in a row that brought no message at all, whether they opened or not. */
+  private failures = 0;
+  private polling = false;
+  private pollTimer: ReturnType<typeof setTimeout> | undefined;
   /** While catching up: the seq that makes us live. */
   private target = 0;
   /** Grows when the reader asks for older balls, so they are not trimmed right away. */
@@ -105,6 +115,7 @@ export class LiveFeed {
     clearTimeout(this.retryTimer);
     clearTimeout(this.silenceTimer);
     clearTimeout(this.notifyTimer);
+    this.stopPolling();
     this.dropSocket();
   }
 
@@ -174,9 +185,11 @@ export class LiveFeed {
   private open(): void {
     const socket = this.deps.openSocket(this.snapshot.lastSeq);
     this.socket = socket;
+    this.silenceTimer = setTimeout(() => this.reconnectLater(socket), OPEN_TIMEOUT_MS);
     socket.onopen = () => {
       if (this.socket !== socket) return;
-      this.set({ status: 'catching-up' });
+      // While polling, an open socket has to prove itself with a message first.
+      if (!this.polling) this.set({ status: 'catching-up' });
       this.keepAwakeTimer = setInterval(() => socket.send('ping'), KEEP_AWAKE_MS);
       this.expectMessages(socket);
       void this.findTarget(socket);
@@ -219,6 +232,12 @@ export class LiveFeed {
     // Unknown types are ignored, so an open tab survives a deploy that adds one.
     const parsed = ServerMessage.safeParse(json);
     if (!parsed.success) return;
+    this.failures = 0;
+    if (this.polling) {
+      this.stopPolling();
+      this.set({ status: 'catching-up' });
+      this.settle();
+    }
     const message = parsed.data;
     if (message.type === 'ball') return this.accept([message]);
     if (message.type === 'presence') this.set({ viewers: message.viewers });
@@ -286,8 +305,46 @@ export class LiveFeed {
   private reconnectLater(socket: WebSocket): void {
     if (this.socket !== socket || this.stopped) return;
     this.dropSocket();
-    this.set({ status: 'reconnecting' });
+    this.failures += 1;
+    if (this.failures >= POLL_AFTER_FAILURES) this.startPolling();
+    if (!this.polling) this.set({ status: 'reconnecting' });
     this.retryLater();
+  }
+
+  private startPolling(): void {
+    if (this.polling) return;
+    this.polling = true;
+    this.set({ status: 'reconnecting' });
+    void this.poll();
+  }
+
+  private stopPolling(): void {
+    this.polling = false;
+    clearTimeout(this.pollTimer);
+  }
+
+  /**
+   * One round over REST. The WebSocket keeps being retried next to it, and both feed
+   * accept(), which takes only lastSeq + 1. So switching either way can neither skip
+   * nor repeat a ball, even if both deliver at the same moment.
+   */
+  private async poll(): Promise<void> {
+    try {
+      const balls = await this.deps.getBalls(this.snapshot.lastSeq);
+      if (!this.polling) return;
+      this.accept(balls);
+      this.set({ status: 'polling' });
+      // What the socket would have told us at the start and end of an over.
+      const newest = balls.at(-1);
+      if (newest && (newest.ballInOver === 1 || newest.ballInOver === 6 || balls.length > 2 || newest.score.inningsEnded)) {
+        const details = await this.deps.getDetails();
+        this.setOpenOvers(details.predictionWindow, details.latestSeq);
+        this.addSummaries(details.summaries);
+      }
+    } catch {
+      if (this.polling) this.set({ status: 'reconnecting' }); // Not only the socket: nothing gets through.
+    }
+    if (this.polling) this.pollTimer = setTimeout(() => void this.poll(), POLL_MS);
   }
 
   private retryLater(): void {

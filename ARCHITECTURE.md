@@ -74,6 +74,9 @@ predictions are stored with a `run_no`.
 - **Bus:** it may lose messages. The room sees the jump in `seq` and reads the missing balls from Postgres.
 - **Client:** it accepts only `lastSeq + 1`, reconnects with `since=lastSeq` and random backoff, and
   fetches any gap over REST.
+- **Blocked WebSockets:** after three sockets in a row without a single message, the client asks `/balls?since=` every
+  3 seconds and shows "Live (slower connection)". It keeps trying the socket. Both ways go through the same
+  `lastSeq + 1` rule, so switching between them cannot skip or repeat a ball.
 
 ## One simulator
 

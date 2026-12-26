@@ -2,7 +2,7 @@ import { BUCKETS, type Bucket, type Prediction, type Slot } from '@krikbuzz/shar
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMyPredictions, HttpError, postPrediction, type MyPredictions } from '../api.js';
 import { useAuth } from '../auth/context.js';
-import { useMessages, type Live } from '../live/useLiveFeed.js';
+import { refetchWhilePolling, useMessages, type Live } from '../live/useLiveFeed.js';
 import { Leaderboard } from './Leaderboard.js';
 
 const LABEL: Record<Bucket, string> = { '0-5': '0–5', '6-10': '6–10', '11+': '11+' };
@@ -75,6 +75,7 @@ export function PredictPanel({ matchId, live }: { matchId: string; live: Live })
     queryKey: key,
     queryFn: ({ signal }) => getMyPredictions(matchId, session!.token, signal),
     enabled: session !== null,
+    refetchInterval: refetchWhilePolling(live, 10_000),
   });
   useMessages(live.feed, (m) => {
     if (m.type === 'over_result' && session) void client.invalidateQueries({ queryKey: key });

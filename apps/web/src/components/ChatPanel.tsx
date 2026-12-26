@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { getChat, HttpError, postChat } from '../api.js';
 import { useAuth } from '../auth/context.js';
-import { useMessages, type Live } from '../live/useLiveFeed.js';
+import { refetchWhilePolling, useMessages, type Live } from '../live/useLiveFeed.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
 
@@ -17,6 +17,7 @@ export function ChatPanel({ matchId, live }: { matchId: string; live: Live }) {
     queryKey: ['chat', matchId],
     queryFn: ({ signal }) => getChat(matchId, signal),
     refetchOnMount: 'always',
+    refetchInterval: refetchWhilePolling(live, 5_000),
   });
   // Kept apart from the REST list and merged below. Writing them into the query's
   // cache would lose any message that arrives while a request is on its way.

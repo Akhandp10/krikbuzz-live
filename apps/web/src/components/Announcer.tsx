@@ -9,7 +9,7 @@ export function Announcer({ live }: { live: LiveSnapshot }) {
   useEffect(() => {
     const ball = live.balls.at(-1);
     // Stay quiet while catching up: those balls are history.
-    if (live.status !== 'live' || !ball || ball.seq === announced.current) return;
+    if ((live.status !== 'live' && live.status !== 'polling') || !ball || ball.seq === announced.current) return;
     const firstLook = announced.current === null;
     announced.current = ball.seq;
     if (firstLook) return;

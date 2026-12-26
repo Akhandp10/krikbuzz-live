@@ -39,13 +39,16 @@ test('a cut connection reconnects and shows every missed ball', async ({ page })
   await isLive(page);
   const before = await newest(page);
 
+  // Everything is gone, not only the socket: otherwise the balls would come over REST.
   blocked = true;
+  await page.route('**/api/**', (r) => r.abort());
   await socket!.close();
   await expect(status(page)).toHaveText('Reconnecting');
   await page.waitForTimeout(6_000); // At least two balls are bowled meanwhile.
   expect(await newest(page)).toBe(before);
 
   blocked = false;
+  await page.unroute('**/api/**');
   await isLive(page);
   expect(await newest(page)).toBeGreaterThan(before + 1);
   await expectNoHoles(page);
@@ -117,4 +120,24 @@ test('nothing overflows sideways at 360px, on either tab', async ({ page }) => {
   await page.getByRole('button', { name: 'Scorecard' }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
+});
+
+test('with WebSockets blocked the match goes on over REST, and returns to the socket when it can', async ({ page }) => {
+  test.setTimeout(80_000);
+  let blocked = true;
+  await page.routeWebSocket(/\/ws\?/, (ws) => {
+    if (blocked) void ws.close();
+    else ws.connectToServer();
+  });
+  await page.goto('/');
+  await expect(status(page)).toHaveText('Live (slower connection)', { timeout: 20_000 });
+  const before = await newest(page);
+  await expect.poll(() => newest(page), { timeout: 15_000 }).toBeGreaterThan(before + 1);
+  await expectNoHoles(page);
+
+  blocked = false;
+  await expect(status(page)).toHaveText('Live', { timeout: 30_000 });
+  const back = await newest(page);
+  await expect.poll(() => newest(page)).toBeGreaterThan(back);
+  await expectNoHoles(page);
 });
