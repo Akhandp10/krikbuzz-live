@@ -48,3 +48,15 @@ signals". Now a line may use only words from `ai/vocabulary.ts` and the names of
 | Groq `openai/gpt-oss-20b` | 11 of 13 | 0.8 s | 14 of 18 | 4 of 7, the others declined or failed | 10 of 10 |
 
 Groq is only the last fallback. Its mistakes were refusals ("I can only answer from the data of this match"), not wrong numbers.
+
+## More natural lines (2026-12-26, Groq only)
+
+Words that fit no cricket commentary ("serves", "succeeds", "triumphs") left the vocabulary, and the prompt now shows good lines for every kind
+of ball. The first versions made the model flat ("takes a single off" six times) or clipped ("Single! Solanki happy to take single"), so
+the prompt also asks for whole sentences. With the final prompt our check kept 12 of 18 lines from `openai/gpt-oss-20b` and refused the
+rest, such as "finds the rope, two runs". One kept line sent a four "over the rope"; that is refused since.
+
+Ask on Groq: 10 of 11 questions routed correctly, among them "kitna score ban sakta hai at this rate" and "final score kitna hoga?". The
+miss was a polite refusal for a player who is not in this match.
+
+These checks no longer use Gemini from a laptop: the live site has the same key, and with it the same daily limit.

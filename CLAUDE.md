@@ -35,5 +35,6 @@ Real-time cricket match centre. The full spec is `docs/BRIEF.md`; choices we mad
 ## Working rules
 
 - Never weaken or skip a test to make it pass. Never commit secrets.
+- Never call the live site's Gemini key from this machine: `.env` has `LLM_PRIMARY=groq` and `LLM_FALLBACK=none`. Prefer the fake LLM in tests.
 - Small conventional commits. Run typecheck, lint and tests before each.
 - `ARCHITECTURE.md` must always match the code: update it in the same phase.
