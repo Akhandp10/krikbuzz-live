@@ -55,3 +55,4 @@ Each entry: what we chose and why.
 - **Budgets are counted in memory**, so a restart starts them afresh. If that goes over the provider's own limit, its 429 pauses us.
 - **The service worker stores no API answers at all.** The offline scorecard is a separate, clearly dated copy in localStorage, shown only when nothing can be loaded.
 - **The service worker is 50 lines of our own** instead of a plugin, because it only has to store a list of files whose names contain a hash.
+- **The win chance is a formula with three fitted numbers, not AI**, and is labelled "Estimate". On 600 simulated matches it was not fitted on, it said 9, 30, 50, 68 and 91 % on average in five groups, and 9, 27, 44, 67 and 92 % came true.

@@ -6,3 +6,4 @@ export * from './predictions.js';
 export * from './chat.js';
 export * from './ai.js';
 export * from './score-codec.js';
+export * from './win-chance.js';
