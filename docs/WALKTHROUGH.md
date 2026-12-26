@@ -46,7 +46,7 @@ has to appear in the question (`service.ts`, `distrust`).
 - a number that is not in this ball, also when written as a word,
 - a name that is not in this ball, also two real names mixed into one,
 - an outcome that did not happen, like "six" on a dot ball,
-- any word outside an approved list of about 600. The list has no words for things we never told it, like the keeper, an edge, a
+- any word outside an approved list of about 530. The list has no words for things we never told it, like the keeper, an edge, a
   yorker or the crowd, so it cannot invent them (`ai/vocabulary.ts`).
 
 If a line is refused, the fan sees a template line, which was already stored together with the ball. So being strict costs

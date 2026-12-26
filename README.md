@@ -10,8 +10,8 @@ visit takes about a minute)
 | Live test | Result |
 |---|---|
 | Contract test against the live link | 15 of 16 pass. The last one, admin rights, still needs the admin login: `TODO` |
-| 50 clients for 120 s against the live link | Pass: 0 missed, 0 repeated, live balls p50 86 ms, p95 224 ms, slowest 402 ms |
-| Browser tests against the live link | 39 of 40 in Chromium and WebKit. One ran during the last over, when nothing can be predicted, and passed 8 of 8 afterwards |
+| 50 clients for 120 s against the live link | Pass: 53 balls, 0 missed, 0 repeated, 130 random cuts, live balls p50 86 ms, p95 166 ms, slowest 496 ms, longest time between balls 2307 ms |
+| Browser tests against the live link | 30 of 30 for the feed, scorecard, Ask, scoreboard and offline mode, in Chromium and WebKit |
 
 Run on 2026-12-26 from a laptop in India against Render's free plan in Singapore. All results further down are from local runs.
 
@@ -83,13 +83,13 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | Command | What it does | Last local result |
 |---|---|---|
 | `npm run typecheck`, `npm run lint` | | pass |
-| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 409 pass |
-| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 97 pass |
+| `npm run test:unit` | Scoring engine with a property test, moderation, AI guardrails, reconnect logic | 429 pass |
+| `npm run test:int` | Real Postgres: auth, races, lease, replay, hostile LLM | 98 pass |
 | `npm run test:contract -- --url <base>` | Every endpoint of the API contract, on any deployment | 16 of 16 pass |
-| `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
+| `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7 ms (50 clients, 60 s) |
 | `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 72 pass |
 | `npm run build && npm run test:crash` | Kills the simulator 8 times | takeover in 1.5 to 1.9 s, no ball lost |
-| `npm run test:ai` | The real LLM providers, with your keys | Gemini and Groq both work, see [docs/AI-CHECK.md](docs/AI-CHECK.md) |
+| `npm run test:ai` | The real LLM providers named in `LLM_PRIMARY` and `LLM_FALLBACK`, with your keys | Gemini and Groq both work, see [docs/AI-CHECK.md](docs/AI-CHECK.md) |
 
 The contract test needs `CONTRACT_ADMIN_EMAIL` and `CONTRACT_ADMIN_PASSWORD` for its admin checks. The first run of
 Playwright needs `npx playwright install chromium webkit`. More numbers: [docs/LOAD-TEST.md](docs/LOAD-TEST.md).

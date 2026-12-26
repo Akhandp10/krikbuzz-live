@@ -2,8 +2,18 @@
 
 Command: `npm run test:load -- --url <base> --clients 50 --duration 120`
 
-All runs so far are LOCAL (server, Postgres in Docker and clients on one MacBook Air, 2026-12-25), so
-the latency excludes any real network. The live link still has to be measured.
+## Live link, final run (2026-12-26, 14:42 IST)
+
+Clients on a laptop in India, server on Render's free plan in Singapore.
+
+| Clients | Duration | Balls | Delivered (live) | Cuts | Missed | Duplicate | p50 / p95 / max | Longest gap | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| 50 | 120 s | 53 | 2900 (2356) | 130 | 0 | 0 | 85.5 / 165.5 / 495.5 ms | 2307 ms | pass |
+
+## Local runs
+
+All other runs here are LOCAL (server, Postgres in Docker and clients on one MacBook Air, this table from 2026-12-25), so
+their latency excludes any real network.
 
 | Run | Balls | Delivered (live) | Cuts | Missed | Duplicate | p50 / p95 / max | Longest gap between balls | Result |
 |---|---|---|---|---|---|---|---|---|

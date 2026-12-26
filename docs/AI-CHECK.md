@@ -60,3 +60,8 @@ Ask on Groq: 10 of 11 questions routed correctly, among them "kitna score ban sa
 miss was a polite refusal for a player who is not in this match.
 
 These checks no longer use Gemini from a laptop: the live site has the same key, and with it the same daily limit.
+
+On the live site, `gemini-3.1-flash-lite` with the same prompt wrote lines such as "Four! Zubin Contractor finds the rope and punishes Omkar
+Dighe." In about two minutes of watching, 19 balls got an AI line and 11 kept their template. Looking through all stored AI lines showed one more
+gap: 17 lines said that somebody "finishes" or "ends" the over, and 9 of them were wrong, because the model is not told which
+ball of the over it is. Such lines are refused since.

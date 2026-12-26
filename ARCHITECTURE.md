@@ -90,6 +90,11 @@ The lease is an owner id and an expiry on the match row, renewed every 0.5 s and
 Postgres clock. If the process dies, another one takes the lease and continues from the stored state.
 The primary key `(match_id, seq)` makes a doubled ball impossible even if everything else failed.
 
+## The upcoming match
+
+No real match stands behind it, so its start time must never pass. `matches/service.ts`, `startOf`, moves it on by whole days
+for every request. Nothing has to be restarted or written for that.
+
 ## Predictions
 
 - The next over is open while the current one is played. Over 1 of the second innings is open during the
@@ -116,7 +121,7 @@ The LLM never supplies a statistic. Each feature works without any API key.
 
 | Feature | What the LLM may do | What stops a wrong fact |
 |---|---|---|
-| Commentary | Reword the facts of one ball | A line may use only words from an approved vocabulary (`ai/vocabulary.ts`) and that ball's names. It has no words for things we never supply, such as edges, shots, the keeper or the crowd. Numbers, outcome and roles must match the ball too |
+| Commentary | Reword the facts of one ball | A line may use only words from an approved vocabulary (`ai/vocabulary.ts`) and that ball's names. It has no words for things we never supply, such as edges, shots, the keeper or the crowd. Numbers, outcome and roles must match the ball too, and it may not say that an over ended |
 | Ask | Choose one of 20 functions and its arguments | Our code runs the function on stored data and builds the sentence. A player the fan did not mention is not accepted |
 | Innings summary | Write text with placeholders such as `{top_scorer}` and pick 3 of our highlights | Any number or name of its own is refused. Our code fills in finished phrases that keep a player and their number together |
 | Chat moderation | Say yes or no per message | The word filter has already run, and a missing answer never blocks the chat |
