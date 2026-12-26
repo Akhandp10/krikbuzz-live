@@ -89,7 +89,7 @@ The server checks these at startup and names any that are wrong. `.env.example` 
 | `npm run test:load -- --url <base> --clients 50 --duration 120` | Sockets cut at random; fails on any missed, repeated or slow ball | pass: 0 missed, 0 repeated, slowest live ball 7.5 ms |
 | `E2E_URL=<base> npm run test:e2e` | Playwright at 360 px in Chromium and WebKit (Safari's engine), with an axe accessibility audit in both themes | 42 pass |
 | `npm run build && npm run test:crash` | Kills the simulator 8 times | takeover in 1.5 to 1.9 s, no ball lost |
-| `npm run test:ai` | The real LLM providers, with your keys | Gemini 3.1 Flash-Lite: see [docs/AI-CHECK.md](docs/AI-CHECK.md). Groq: not run |
+| `npm run test:ai` | The real LLM providers, with your keys | Gemini and Groq both work, see [docs/AI-CHECK.md](docs/AI-CHECK.md) |
 
 The contract test needs `CONTRACT_ADMIN_EMAIL` and `CONTRACT_ADMIN_PASSWORD` for its admin checks. The first run of
 Playwright needs `npx playwright install chromium webkit`. More numbers: [docs/LOAD-TEST.md](docs/LOAD-TEST.md).

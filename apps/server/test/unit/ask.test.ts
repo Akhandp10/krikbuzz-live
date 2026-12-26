@@ -48,6 +48,15 @@ describe('the keyword matcher', () => {
     ['How many sixes did Qazi hit?', plan('boundaries', { player: 'Imaad Qazi' })],
     ['How many runs did Kohli score?', plan('batter_stats', { player: 'kohli' })],
     ['Kohli ne kitne run banaye?', plan('batter_stats', { player: 'kohli' })],
+    ['strike rate of top scorer', plan('top_scorer')],
+    ['What is the strike rate of the top scorer?', plan('top_scorer')],
+    ['highest score for batting?', plan('top_scorer')],
+    ['Who is batting now?', plan('batting_now')],
+    ['who is batting', plan('batting_now')],
+    ['Who is on strike?', plan('batting_now')],
+    ['abhi batting kaun kar raha hai?', plan('batting_now')],
+    ['Who is bowling right now?', plan('bowling_now')],
+    ['bowling kaun kar raha hai', plan('bowling_now')],
     ['Best bowler?', plan('best_bowler')],
     ['Who took the most wickets?', plan('best_bowler')],
     ['How many sixes were hit?', plan('boundaries')],
@@ -89,6 +98,52 @@ describe('answers come from the data', () => {
     expect((await ask(plan('batter_stats', { player: waiting }))).answer).toBe(`${waiting} has not batted in this match yet.`);
   });
 
+  test('without a team or innings, the best of BOTH innings counts and the team is named', async () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const { state, balls } = play(seed, () => false, 6);
+      const batters = state.innings.flatMap((i) => i.batting.map((b) => ({ ...b, team: state.teams[i.battingTeam].name })));
+      const top = await ask(plan('top_scorer'), state, balls);
+      const best = batters.filter((b) => b.runs === Math.max(...batters.map((x) => x.runs)));
+      for (const b of best) expect(top.answer).toContain(`${b.name} of ${b.team}, ${b.runs} run`);
+
+      const bowlers = state.innings.flatMap((i) => i.bowling.map((b) => ({ ...b, team: state.teams[1 - i.battingTeam]!.name })));
+      const first = [...bowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0]!;
+      if (first.wickets > 0) expect((await ask(plan('best_bowler'), state, balls)).answer).toContain(`${first.name} of ${first.team}, ${first.wickets}/${first.runs}`);
+
+      const { facts } = await ask(plan('boundaries'), state, balls);
+      expect(facts).toMatchObject({ fours: batters.reduce((n, b) => n + b.fours, 0), sixes: batters.reduce((n, b) => n + b.sixes, 0) });
+    }
+  });
+
+  test('naming a team or an innings still narrows it down', async () => {
+    const first = mid.state.innings[0]!;
+    const team = mid.state.teams[first.battingTeam].name;
+    const most = Math.max(...first.batting.map((b) => b.runs));
+    for (const args of [{ innings: 1 as const }, { team }]) {
+      expect((await ask(plan('top_scorer', args))).facts).toMatchObject({ innings: 1, team, runs: most });
+    }
+  });
+
+  test('who is batting and bowling now', async () => {
+    const batting = await ask(plan('batting_now'));
+    expect(batting.answer).toContain(`${inn.striker} (`);
+    expect(batting.facts).toMatchObject({ striker: inn.striker, nonStriker: inn.nonStriker });
+    const bowling = await ask(plan('bowling_now'));
+    expect(bowling.facts).toMatchObject({ bowler: inn.bowler });
+    expect(bowling.answer).toContain(' is bowling for ');
+    let over = newMatch();
+    for (let i = 0; i < 6; i++) over = bowl(over);
+    expect((await ask(plan('bowling_now'), over, [])).answer).toContain('The over has just ended');
+    const done = play(3, () => false, 2);
+    for (const fn of ['batting_now', 'bowling_now'] as const) expect((await ask(plan(fn), done.state, done.balls)).answer).toContain('the match is over');
+  });
+
+  test('strike rate comes with the top scorer', async () => {
+    const all = mid.state.innings.flatMap((i) => i.batting);
+    const top = all.reduce((a, b) => (b.runs > a.runs ? b : a));
+    expect((await ask(plan('top_scorer'))).answer).toContain(`strike rate ${((top.runs * 100) / top.balls).toFixed(2)}`);
+  });
+
   test('an unknown player is not replaced by a similar one', async () => {
     for (const player of ['Kohli', 'Virat Kohli', '<script>alert(1)</script>', 'that player']) {
       for (const fn of ['batter_stats', 'bowler_figures', 'boundaries'] as const) {
@@ -122,7 +177,9 @@ describe('answers come from the data', () => {
     let s = bowl(newMatch(), { runsBat: 1 });
     s = bowl(s, { runsBat: 1 });
     const { answer, facts } = await ask(plan('top_scorer'), s, []);
-    expect(answer).toBe('Joint top scorers for Konark Comets: Aarush Belwal (1 balls) and Devansh Kotwal (1 balls) with 1 run each.'.replaceAll('1 balls', '1 ball'));
+    expect(answer).toBe(
+      'Joint top scorers of the match so far: Aarush Belwal of Konark Comets, 1 run from 1 ball (strike rate 100.00) and Devansh Kotwal of Konark Comets, 1 run from 1 ball (strike rate 100.00).',
+    );
     expect(facts!.players).toHaveLength(2);
   });
 
@@ -130,7 +187,7 @@ describe('answers come from the data', () => {
     expect((await ask(plan('score'), null, [])).answer).toContain('has not started');
     const dot = bowl(newMatch());
     expect((await ask(plan('top_scorer'), dot, [])).answer).toContain('Nobody has scored');
-    expect((await ask(plan('best_bowler'), dot, [])).answer).toContain('No Malwa Meteors bowler has a wicket yet');
+    expect((await ask(plan('best_bowler'), dot, [])).answer).toContain('No bowler has a wicket yet');
     expect((await ask(plan('target'), dot, [])).answer).toContain('no target yet');
     expect((await ask(plan('score', { innings: 2 }), dot, [])).answer).toContain('second innings has not started');
     let ended = newMatch(1);

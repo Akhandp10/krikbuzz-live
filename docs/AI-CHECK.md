@@ -39,3 +39,12 @@ signals". Now a line may use only words from `ai/vocabulary.ts` and the names of
 | Strict prompt | 35 of 48 |
 | The same prompt, second batch | 33 of 42 |
 | Vocabulary in the prompt | 36 of 42 |
+
+## Both providers with the final checks (`npm run test:ai`, 2026-12-26)
+
+| Model | Requests answered | Median | Commentary kept | Ask, 7 questions | Moderation |
+|---|---|---|---|---|---|
+| `gemini-3.1-flash-lite` | 13 of 13 | 1.5 s | 15 of 18 | 7 of 7 | 10 of 10 |
+| Groq `openai/gpt-oss-20b` | 11 of 13 | 0.8 s | 14 of 18 | 4 of 7, the others declined or failed | 10 of 10 |
+
+Groq is only the last fallback. Its mistakes were refusals ("I can only answer from the data of this match"), not wrong numbers.

@@ -5,6 +5,7 @@ import {
   toScore,
   totalExtras,
   type Ball,
+  type BatterCard,
   type Innings,
   type MatchState,
 } from '@krikbuzz/shared';
@@ -36,6 +37,12 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export async function answerPlan(plan: Plan, state: MatchState | null, balls: BallSource): Promise<Answer> {
   if (plan.function === 'unsupported') return UNSUPPORTED;
   if (!state?.lastBall) return refuse('This match has not started yet, so there is no data.');
+
+  const wholeMatch = plan.innings === null && !(plan.team && findTeam(state, plan.team) !== null);
+  if (wholeMatch && !plan.player) {
+    const answer = wholeMatchAnswer(plan.function, state);
+    if (answer) return answer;
+  }
 
   const inn = chooseInnings(state, plan);
   if (!inn) return refuse('The second innings has not started yet.');
@@ -86,10 +93,9 @@ export async function answerPlan(plan: Plan, state: MatchState | null, balls: Ba
       if (!hasStarted(state, inn)) return none;
       const most = Math.max(...inn.batting.map((b) => b.runs));
       if (most === 0) return { answer: `Nobody has scored off the bat for ${team} yet.`, facts: { ...base, runs: 0, players: [] } };
-      const players = inn.batting.filter((b) => b.runs === most).map(({ name, runs, balls: faced }) => ({ name, runs, balls: faced }));
-      const names = list(players.map((p) => `${p.name} (${count(p.balls, 'ball')})`));
+      const players = inn.batting.filter((b) => b.runs === most).map((b) => batterFacts(b, team));
       return {
-        answer: `${players.length > 1 ? 'Joint top scorers' : 'Top scorer'} for ${team}: ${names} with ${count(most, 'run')}${players.length > 1 ? ' each' : ''}.`,
+        answer: `${players.length > 1 ? 'Joint top scorers' : 'Top scorer'} for ${team}: ${list(players.map(batterText))}.`,
         facts: { ...base, team, runs: most, players },
       };
     }
@@ -177,6 +183,30 @@ export async function answerPlan(plan: Plan, state: MatchState | null, balls: Ba
         facts: { ...base, team, runs: most, overs },
       };
     }
+    case 'batting_now': {
+      const score = toScore(state);
+      if (score.result) return { answer: `Nobody: the match is over. ${score.result}.`, facts: { ...base, result: score.result } };
+      if (score.inningsEnded) return { answer: `Nobody right now: ${team}’s innings has just ended.`, facts: { ...base, team } };
+      const pair = [score.striker, score.nonStriker];
+      const [on, off] = pair.map((b) => `${b.name} (${count(b.runs, 'run')} from ${count(b.balls, 'ball')})`);
+      return {
+        answer: `${on} is on strike for ${team}, with ${off} at the other end.`,
+        facts: { ...base, team, striker: score.striker.name, nonStriker: score.nonStriker.name, batters: pair },
+      };
+    }
+    case 'bowling_now': {
+      const score = toScore(state);
+      if (score.result) return { answer: `Nobody: the match is over. ${score.result}.`, facts: { ...base, result: score.result } };
+      // The scoreboard keeps showing the last bowler until the next over begins.
+      const { name, wickets, runs, overs } = score.bowler!;
+      const figures = `${wickets}/${runs} in ${overs} overs`;
+      return {
+        answer: inn.bowler && !inn.complete
+          ? `${name} is bowling for ${other}: ${figures}.`
+          : `The ${inn.complete ? 'innings' : 'over'} has just ended. ${name} bowled it for ${other}: ${figures}.`,
+        facts: { ...base, team: other, bowler: name, wickets, runs, overs },
+      };
+    }
     case 'result': {
       const result = describeResult(state);
       const score = toScore(state);
@@ -186,6 +216,55 @@ export async function answerPlan(plan: Plan, state: MatchState | null, balls: Ba
       };
     }
   }
+}
+
+const strikeRate = (runs: number, balls: number) => (balls === 0 ? '0.00' : ((runs * 100) / balls).toFixed(2));
+type BatterFacts = { name: string; team: string; runs: number; balls: number; strikeRate: string };
+const batterFacts = (b: BatterCard, team: string): BatterFacts => ({
+  name: b.name, team, runs: b.runs, balls: b.balls, strikeRate: strikeRate(b.runs, b.balls),
+});
+const batterText = (b: BatterFacts) =>
+  `${b.name}, ${count(b.runs, 'run')} from ${count(b.balls, 'ball')} (strike rate ${b.strikeRate})`;
+
+/** Without a team or an innings in the question, these are about both innings. Null for all other functions. */
+function wholeMatchAnswer(fn: Plan['function'], state: MatchState): Answer | null {
+  const played = state.innings.filter((i) => hasStarted(state, i));
+  const soFar = state.result ? '' : ' so far';
+  const base = { function: fn, innings: 'both' };
+  const battingTeam = (i: Innings) => state.teams[i.battingTeam].name;
+  const bowlingTeam = (i: Innings) => state.teams[i.battingTeam === 0 ? 1 : 0].name;
+
+  if (fn === 'top_scorer') {
+    const all = played.flatMap((i) => i.batting.map((b) => batterFacts(b, battingTeam(i))));
+    const most = Math.max(...all.map((b) => b.runs));
+    if (most === 0) return { answer: 'Nobody has scored off the bat yet.', facts: { ...base, runs: 0, players: [] } };
+    const players = all.filter((b) => b.runs === most);
+    const names = list(players.map((b) => `${b.name} of ${b.team}, ${batterText(b).slice(b.name.length + 2)}`));
+    return { answer: `${players.length > 1 ? 'Joint top scorers' : 'Top scorer'} of the match${soFar}: ${names}.`, facts: { ...base, runs: most, players } };
+  }
+  if (fn === 'best_bowler') {
+    const all = played.flatMap((i) =>
+      i.bowling.map((b) => ({ name: b.name, team: bowlingTeam(i), wickets: b.wickets, runs: b.runs, overs: formatOvers(b.legalBalls) })),
+    );
+    const best = [...all].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0]!;
+    if (best.wickets === 0) return { answer: 'No bowler has a wicket yet.', facts: { ...base, players: [] } };
+    const players = all.filter((b) => b.wickets === best.wickets && b.runs === best.runs);
+    const names = list(players.map((b) => `${b.name} of ${b.team}, ${b.wickets}/${b.runs} in ${b.overs} overs`));
+    return { answer: `Best bowling of the match${soFar}: ${names}.`, facts: { ...base, players } };
+  }
+  if (fn === 'boundaries') {
+    const teams = played.map((i) => ({
+      team: battingTeam(i), fours: sum(i.batting.map((b) => b.fours)), sixes: sum(i.batting.map((b) => b.sixes)),
+    }));
+    const text = (t: { fours: number; sixes: number }) => `${count(t.fours, 'four')} and ${count(t.sixes, 'six', 'sixes')}`;
+    const total = { fours: sum(teams.map((t) => t.fours)), sixes: sum(teams.map((t) => t.sixes)) };
+    const answer =
+      teams.length === 1
+        ? `${teams[0]!.team} have hit ${text(total)}${soFar}.`
+        : `The match has ${text(total)}${soFar}: ${teams.map((t) => `${t.team} ${text(t)}`).join('; ')}.`;
+    return { answer, facts: { ...base, ...total, teams } };
+  }
+  return null;
 }
 
 /** An innings the engine has opened but in which nothing has happened. */
@@ -226,7 +305,7 @@ function playerAnswer(plan: Plan, state: MatchState): Answer {
   const { runs, balls, fours, sixes } = card;
   const out = card.dismissal !== null;
   return {
-    answer: `${name} ${out ? 'made' : 'is on'} ${count(runs, 'run')} from ${count(balls, 'ball')}, with ${count(fours, 'four')} and ${count(sixes, 'six', 'sixes')}${out ? '' : ', not out'}.`,
-    facts: { ...base, runs, balls, fours, sixes, out },
+    answer: `${name} ${out ? 'made' : 'is on'} ${count(runs, 'run')} from ${count(balls, 'ball')}, with ${count(fours, 'four')} and ${count(sixes, 'six', 'sixes')} (strike rate ${strikeRate(runs, balls)})${out ? '' : ', not out'}.`,
+    facts: { ...base, runs, balls, fours, sixes, strikeRate: strikeRate(runs, balls), out },
   };
 }

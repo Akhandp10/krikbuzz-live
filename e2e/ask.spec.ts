@@ -6,7 +6,7 @@ test('questions are answered from the match without a login, and others are decl
   const answers = page.getByTestId('answers').getByRole('listitem');
 
   await page.getByRole('button', { name: 'Who is the top scorer?' }).click();
-  await expect(answers.first()).toContainText('Top scorer for Konark Comets: Imaad Qazi');
+  await expect(answers.first()).toContainText(/Top scorer of the match: Imaad Qazi of Konark Comets, 81 runs from 35 balls/);
   await answers.first().getByText('Where this comes from').click();
   await expect(answers.first()).toContainText('Konark Comets');
 
