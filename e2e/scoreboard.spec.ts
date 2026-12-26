@@ -83,7 +83,8 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 720]] as const) {
     await page.setViewportSize({ width, height });
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/api/matches/demo', async (route) => {
+    // The score and the list of matches.
+    await page.route(/\/api\/matches(\/demo)?$/, async (route) => {
       await held;
       await route.continue();
     });
@@ -93,6 +94,7 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 720]] as const) {
     const before = (await tabs.boundingBox())!.y;
     release();
     await expect(page.getByTestId('runs')).toBeVisible();
+    await expect(page.getByRole('link', { name: /KCO v MME/ })).toBeVisible();
     // In a chase the red block can need one more line.
     expect(Math.abs((await tabs.boundingBox())!.y - before)).toBeLessThan(25);
   });

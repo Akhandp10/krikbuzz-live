@@ -2,13 +2,19 @@
 
 /* The one-screen layout: wide and tall enough for all panels. Zooming in leaves it again. */
 @custom-variant desk {
-  @media (width >= 75rem) and (height >= 36rem) {
+  @media (width >= 68.75rem) and (height >= 36rem) {
+    @slot;
+  }
+}
+/* Two panels, but little width for them: smaller gaps and text, so that no name has to wrap. */
+@custom-variant slim {
+  @media (64rem <= width < 80rem) {
     @slot;
   }
 }
 /* The same on a laptop, where the browser leaves 600 to 750 pixels: everything a little lower. */
 @custom-variant low {
-  @media (width >= 75rem) and (36rem <= height < 50rem) {
+  @media (width >= 68.75rem) and (36rem <= height < 50rem) {
     @slot;
   }
 }

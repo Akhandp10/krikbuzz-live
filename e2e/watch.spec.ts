@@ -132,7 +132,7 @@ test('a failed first load explains itself and recovers', async ({ page }) => {
   await isLive(page);
 });
 
-for (const [width, height, oneScreen] of [[360, 740, false], [768, 1024, false], [720, 450, false], [1280, 720, true], [1440, 900, true]] as const) {
+for (const [width, height, oneScreen] of [[360, 740, false], [768, 1024, false], [720, 450, false], [1120, 640, true], [1190, 660, true], [1280, 720, true], [1366, 650, true], [1440, 900, true]] as const) {
   test(`at ${width}x${height} nothing overflows, and the page ${oneScreen ? 'fits one screen' : 'scrolls'}`, async ({ page }) => {
     await page.setViewportSize({ width, height }); // 720x450 is 1440x900 zoomed to 200%.
     await page.goto('/match/falcons-comets');
@@ -150,6 +150,49 @@ for (const [width, height, oneScreen] of [[360, 740, false], [768, 1024, false],
       await end.scrollIntoViewIfNeeded();
       await expect(end).toBeInViewport();
     }
+  });
+}
+
+for (const [width, height] of [[1120, 640], [1190, 660], [1366, 650]] as const) {
+  test(`at ${width}x${height} both innings fit without cut or wrapped text, also with 11 batters`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    // In the seeded match ten batters came in. Let everybody bat, with long dismissals.
+    await page.route('**/api/matches/falcons-comets', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const [first] = body.scorecard;
+      while (first.batting.length < 11) first.batting.push({ ...first.batting[0], name: `Extra Batter ${first.batting.length}` });
+      first.batting.forEach((b: { howOut: string; out: boolean }) => Object.assign(b, { out: true, howOut: 'c Jaspreet Marwah b Bikram Rongpi' }));
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/match/falcons-comets');
+    await expect(status(page)).toHaveText('Finished');
+    const problems = () =>
+      page.evaluate(() => {
+        const found: string[] = [];
+        const wrapped = (el: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect().height > parseFloat(getComputedStyle(el).fontSize) * 2;
+        };
+        const oneLine = 'main table tbody th > span:first-child, main table tbody th > span:last-child, [aria-label="Filter balls"] button, [data-testid=over-title], nav a';
+        for (const el of document.querySelectorAll(oneLine)) if (el.textContent && wrapped(el)) found.push(`wraps: ${el.textContent}`);
+        for (const el of document.querySelectorAll('main .truncate, nav')) if (el.scrollWidth > el.clientWidth + 1) found.push(`cut: ${el.textContent}`);
+        const chart = document.querySelector('[data-testid=over-chart]')!;
+        if (chart.scrollWidth > chart.clientWidth + 1) found.push('the chart hides overs');
+        if (document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth) found.push('the page scrolls');
+        return found;
+      });
+    await expect(page.getByRole('table', { name: 'Konark Comets batting' })).toBeVisible();
+    expect(await problems()).toEqual([]);
+    await page.getByRole('group', { name: 'Innings' }).getByRole('button', { name: /THF/ }).click();
+    await expect(page.getByRole('table', { name: 'Thar Falcons batting' }).getByRole('row')).toHaveCount(12);
+    await expect(page.getByTestId('over-chart').getByRole('button')).toHaveCount(20);
+    expect(await problems()).toEqual([]);
+    // What does not fit is reachable inside the panel.
+    const last = page.getByRole('heading', { name: 'Fall of wickets' }).locator('+ ol').getByRole('listitem').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
   });
 }
 

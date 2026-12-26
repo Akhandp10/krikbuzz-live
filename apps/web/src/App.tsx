@@ -102,7 +102,7 @@ function MatchView({ matchId }: { matchId: string }) {
       <Announcer live={live} />
       <AdminPanel matchId={matchId} match={details.data?.match} />
       <Scoreboard live={live} match={details.data?.match} scorecard={details.data?.scorecard} />
-      <div className="mt-3 lg:mt-4 low:mt-2.5 lg:grid lg:grid-cols-[minmax(0,560fr)_minmax(0,808fr)] lg:items-start lg:gap-4 low:gap-2.5 desk:min-h-0 desk:flex-1 desk:items-stretch">
+      <div className="mt-3 lg:mt-4 low:mt-2.5 lg:grid lg:grid-cols-[minmax(0,560fr)_minmax(0,808fr)] slim:grid-cols-[minmax(0,50fr)_minmax(0,81fr)] lg:items-start lg:gap-4 low:gap-2.5 desk:min-h-0 desk:flex-1 desk:items-stretch">
         {wide && (
           <div className="flex min-h-0 flex-col rounded-[10px] bg-card">
             <BallFeed live={live} view={view} />
@@ -136,15 +136,15 @@ export function App() {
   return (
     <div className="flex flex-col pb-16 desk:h-dvh desk:pb-0">
       <header className="shrink-0 border-b border-line">
-        <div className="mx-auto flex max-w-[97.5rem] flex-wrap items-center gap-x-1 px-3 lg:gap-x-9 lg:h-15 lg:flex-nowrap low:h-12 lg:px-7">
+        <div className="mx-auto flex max-w-[97.5rem] flex-wrap items-center gap-x-1 px-3 lg:gap-x-9 slim:gap-x-6 lg:h-15 lg:flex-nowrap low:h-12 lg:px-7 slim:px-4">
           <a href="/" onClick={followLink} className="flex min-h-11 items-center gap-2.5 font-score text-[1.625rem] font-semibold whitespace-nowrap max-lg:mr-auto">
             <img src="/icon.svg" alt="" width="27" height="27" />
             Krikbuzz Live
           </a>
           <MatchNav current={matchId} />
-          <div className="flex min-w-0 items-center gap-1 sm:gap-3 lg:gap-6">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3 lg:gap-6 slim:gap-3">
             <ThemeButton />
-            {session && <span className="truncate text-muted max-sm:hidden">{session.user.name}</span>}
+            {session && <span className="max-w-40 truncate text-muted max-sm:hidden slim:max-w-20">{session.user.name}</span>}
             <button
               type="button"
               onClick={session ? logout : () => withLogin(async () => {})}
@@ -155,7 +155,7 @@ export function App() {
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[97.5rem] flex-col px-3 pt-3 lg:px-7 lg:pt-4 low:pt-2.5 desk:min-h-0 desk:flex-1 desk:pb-5 low:pb-2.5">
+      <main className="mx-auto flex w-full max-w-[97.5rem] flex-col px-3 pt-3 lg:px-7 slim:px-4 lg:pt-4 low:pt-2.5 desk:min-h-0 desk:flex-1 desk:pb-5 low:pb-2.5">
         <MatchView key={matchId} matchId={matchId} />
       </main>
     </div>

@@ -11,7 +11,8 @@ const wicketsIn = (g: OverGroup) => g.balls.filter((b) => b.wicket).length;
 export function OverChart(props: { overs: OverGroup[]; shown: OverGroup | null; onPick: (over: number) => void }) {
   const { overs, shown, onPick } = props;
   const most = Math.max(1, ...overs.map((g) => g.runs));
-  const columns = Math.max(MIN_COLUMNS, overs.length);
+  // By number, not by count: older overs load a moment later, and no bar may move away from a finger then.
+  const columns = Math.max(MIN_COLUMNS, overs.at(-1)?.over ?? 0);
   const bars = useRef<HTMLDivElement>(null);
 
   // On a narrow screen the chart scrolls sideways. Keep the shown over in sight, without moving the page.
@@ -38,8 +39,8 @@ export function OverChart(props: { overs: OverGroup[]; shown: OverGroup | null; 
       aria-label="Runs per over. Choose an over to see its balls"
       data-testid="over-chart"
       onKeyDown={onKeyDown}
-      className="relative grid overflow-x-auto [--bars:77px] low:[--bars:29px] [scrollbar-width:none]"
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.5rem, 1fr))` }}
+      className="relative grid overflow-x-auto [--bars:77px] [--column:1.5rem] slim:[--column:1rem] low:[--bars:29px] [scrollbar-width:none]"
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(var(--column), 1fr))` }}
     >
       {overs.map((g) => {
         const out = wicketsIn(g);
@@ -52,6 +53,7 @@ export function OverChart(props: { overs: OverGroup[]; shown: OverGroup | null; 
             aria-pressed={on}
             tabIndex={on ? 0 : -1}
             onClick={() => onPick(g.over)}
+            style={{ gridColumn: g.over, gridRow: 1 }}
             className="group flex h-[calc(var(--bars)+4.1rem)] cursor-pointer flex-col items-center justify-end px-[clamp(1px,0.5cqi,3px)] text-[0.8125rem] leading-none font-semibold text-muted aria-pressed:text-picked focus-visible:-outline-offset-2"
           >
             <span className="sr-only">

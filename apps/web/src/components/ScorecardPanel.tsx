@@ -10,7 +10,7 @@ const NUM = 'text-right';
 
 function Table(props: { caption: string; first: string; columns: [name: string, width: string][]; children: ReactNode }) {
   return (
-    <table className="w-full text-[0.9375rem]">
+    <table className="w-full text-[0.9375rem] slim:text-sm">
       <caption className="sr-only">{props.caption}</caption>
       <thead className="text-sm text-muted">
         <tr className="h-8 border-b border-line">
@@ -18,13 +18,13 @@ function Table(props: { caption: string; first: string; columns: [name: string, 
             {props.first}
           </th>
           {props.columns.map(([name, width]) => (
-            <th key={name} scope="col" className={`${width} text-right font-normal last:pr-1.5`}>
+            <th key={name} scope="col" className={`${width} text-right font-normal last:pr-1.5 slim:last:pr-0`}>
               {name}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody className="[&_td:last-child]:pr-1.5">{props.children}</tbody>
+      <tbody className="[&_td:last-child]:pr-1.5 slim:[&_td:last-child]:pr-0">{props.children}</tbody>
     </table>
   );
 }
@@ -41,12 +41,12 @@ function Batting({ innings: i, finished }: { innings: Innings; finished: boolean
   const row = i.batting.length > 9 ? 'h-10' : i.batting.length > 7 ? 'h-12 low:h-10' : 'h-[3.6875rem] low:h-10';
   return (
     <div>
-      <Table caption={`${i.team} batting`} first="Batter" columns={[['R', 'w-8'], ['B', 'w-9'], ['4s', 'w-8'], ['6s', 'w-7'], ['SR', 'w-15']]}>
+      <Table caption={`${i.team} batting`} first="Batter" columns={[['R', 'w-8 slim:w-7'], ['B', 'w-9 slim:w-7'], ['4s', 'w-8 slim:w-6'], ['6s', 'w-7 slim:w-6'], ['SR', 'w-15 slim:w-13']]}>
         {i.batting.map((b) => (
           <tr key={b.name} className={`${row} border-b border-line`}>
             <th scope="row" className="text-left leading-tight font-normal">
               <span className={b.out ? '' : 'font-semibold'}>{b.name}</span>
-              <span className={`mt-0.5 block text-[0.8125rem] ${b.out || finished ? 'text-muted' : 'text-picked'}`}>{b.howOut}</span>
+              <span className={`mt-0.5 block text-[0.8125rem] lg:max-[85rem]:text-xs ${b.out || finished ? 'text-muted' : 'text-picked'}`}>{b.howOut}</span>
             </th>
             <td className={`${NUM} font-semibold`}>{b.runs}</td>
             <td className={NUM}>{b.balls}</td>
@@ -84,7 +84,7 @@ function Bowling({ innings: i, bowler }: { innings: Innings; bowler?: string | u
   if (i.bowling.length === 0) return null;
   const row = i.bowling.length + i.fallOfWickets.length > 12 ? 'h-[2.125rem] low:h-8' : 'h-[2.625rem] low:h-8';
   return (
-    <Table caption={`Bowling against ${i.team}`} first="Bowler" columns={[['O', 'w-9'], ['R', 'w-8'], ['W', 'w-7'], ['Econ', 'w-13']]}>
+    <Table caption={`Bowling against ${i.team}`} first="Bowler" columns={[['O', 'w-9 slim:w-7'], ['R', 'w-8 slim:w-7'], ['W', 'w-7 slim:w-5'], ['Econ', 'w-13 slim:w-11']]}>
       {i.bowling.map((b) => (
         <tr key={b.name} className={`${row} border-b border-line last:border-0`}>
           <th scope="row" className={`text-left ${b.name === bowler ? 'font-semibold' : 'font-normal'}`}>
@@ -103,12 +103,12 @@ function Bowling({ innings: i, bowler }: { innings: Innings; bowler?: string | u
 function FallOfWickets({ innings: i }: { innings: Innings }) {
   if (i.fallOfWickets.length === 0) return null;
   return (
-    <div className="text-[0.9375rem]">
+    <div className="text-[0.9375rem] slim:text-sm">
       <h3 className="pb-1 text-sm text-muted">Fall of wickets</h3>
       <ol>
         {i.fallOfWickets.map((f) => (
           <li key={f.wicket} className="flex min-h-[1.47rem] items-center">
-            <strong className="w-[3.75rem] shrink-0 font-semibold">
+            <strong className="w-[3.75rem] shrink-0 slim:w-[3.1rem] font-semibold">
               {f.runs}/{f.wicket}
             </strong>
             <span className="min-w-0 flex-1 truncate">{f.player}</span>
@@ -124,7 +124,7 @@ function FallOfWickets({ innings: i }: { innings: Innings }) {
 export function InningsCard(props: { innings: Innings; finished?: boolean; bowler?: string | undefined }) {
   const { innings, finished = false } = props;
   return (
-    <div className="grid gap-x-9 gap-y-6 low:gap-x-6 md:grid-cols-[minmax(0,421fr)_minmax(0,305fr)] desk:flex-1">
+    <div className="grid gap-x-9 gap-y-6 low:gap-x-6 md:grid-cols-[minmax(0,421fr)_minmax(0,305fr)] slim:gap-x-5 slim:grid-cols-[minmax(0,365fr)_minmax(0,240fr)] desk:flex-1">
       <Batting innings={innings} finished={finished} />
       <div className="flex flex-col justify-between gap-6">
         <Bowling innings={innings} bowler={props.bowler} />
@@ -164,7 +164,7 @@ export function ScorecardPanel({ matchId, view }: { matchId: string; view: BallV
   const finished = score?.result != null;
 
   return (
-    <section aria-labelledby="card-title" className="flex flex-col px-4 pt-3 pb-4 low:pt-1.5 lg:px-6 desk:min-h-full">
+    <section aria-labelledby="card-title" className="flex flex-col px-4 pt-3 pb-4 low:pt-1.5 lg:px-6 slim:px-4 desk:min-h-full">
       <h2 id="card-title" className="sr-only">
         Scorecard
       </h2>

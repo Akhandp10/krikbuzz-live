@@ -6,7 +6,7 @@ export function Tabs<T extends string>(props: {
   onChange: (id: T) => void;
 }) {
   return (
-    <div role="group" aria-label={props.label} className="flex border-b border-line max-lg:justify-between max-lg:px-1 lg:gap-7 lg:px-6">
+    <div role="group" aria-label={props.label} className="flex border-b border-line max-lg:justify-between max-lg:px-1 lg:gap-7 lg:px-6 slim:px-4">
       {props.tabs.map((t) => (
         <button
           key={t.id}

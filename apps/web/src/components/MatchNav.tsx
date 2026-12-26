@@ -19,7 +19,7 @@ export function MatchNav({ current }: { current: string }) {
   return (
     <nav
       aria-label="Matches"
-      className="flex min-w-0 flex-1 gap-7 self-stretch overflow-x-auto [scrollbar-width:none] max-lg:order-last max-lg:-mx-3 max-lg:basis-full max-lg:gap-5 max-lg:px-3"
+      className="flex min-h-11 min-w-0 flex-1 gap-7 slim:gap-5 self-stretch overflow-x-auto [scrollbar-width:none] max-lg:order-last max-lg:-mx-3 max-lg:basis-full max-lg:gap-5 max-lg:px-3"
     >
       {data?.map((m) => (
         <a

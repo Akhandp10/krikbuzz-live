@@ -76,9 +76,9 @@ export function BallFeed({ live, view }: { live: Live; view: BallView }) {
   );
 
   return (
-    <section aria-labelledby="feed-title" className="flex min-h-0 flex-1 flex-col px-5 pt-3 low:pt-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h2 id="feed-title" className="font-score text-2xl font-semibold">
+    <section aria-labelledby="feed-title" className="flex min-h-0 flex-1 flex-col px-5 pt-3 slim:px-4 low:pt-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 slim:gap-x-2">
+        <h2 id="feed-title" className="font-score text-2xl font-semibold whitespace-nowrap slim:text-xl">
           Ball by ball
         </h2>
         <div role="group" aria-label="Filter balls" className="relative grid grid-cols-4 max-sm:-mx-2 max-sm:flex-1 max-sm:basis-full">
@@ -95,7 +95,7 @@ export function BallFeed({ live, view }: { live: Live; view: BallView }) {
               type="button"
               aria-pressed={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className="relative min-h-11 cursor-pointer rounded-md px-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink aria-pressed:text-ink sm:min-w-[5.25rem] desk:min-h-9"
+              className="relative min-h-11 cursor-pointer rounded-md px-1.5 text-sm font-semibold whitespace-nowrap text-muted transition-colors hover:text-ink aria-pressed:text-ink sm:min-w-[5.25rem] slim:min-w-[4.2rem] slim:px-0 slim:text-[0.8125rem] desk:min-h-9"
             >
               {f.label}
             </button>
@@ -127,7 +127,7 @@ export function BallFeed({ live, view }: { live: Live; view: BallView }) {
                 tabIndex={0}
                 role="region"
                 aria-label={FILTERS.find((f) => f.id === filter)!.label}
-                className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 pb-3 [scrollbar-width:thin] focus-visible:-outline-offset-3"
+                className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 slim:-mx-4 slim:px-4 pb-3 [scrollbar-width:thin] focus-visible:-outline-offset-3"
               >
                 <ol data-testid="feed">
                   {matching.map((ball) => (

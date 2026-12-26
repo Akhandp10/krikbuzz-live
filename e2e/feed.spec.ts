@@ -133,6 +133,28 @@ test('a new ball does not move what is being read', async ({ page }) => {
   expect(Math.abs((await row.boundingBox())!.y - y)).toBeLessThan(3);
 });
 
+test('bars stay where they are when the older overs arrive', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/balls?since=*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(FINISHED);
+  const bar = chart(page).locator('[data-over="12"]');
+  await expect(page.getByTestId('live-status')).toHaveText('Finished');
+  // Only sideways: the panel itself fades in with a small move up.
+  const place = async () => {
+    const { x, width } = (await bar.boundingBox())!;
+    return { x, width };
+  };
+  const before = await place();
+  expect(await chart(page).getByRole('button').count()).toBeLessThan(18);
+  release();
+  await expect(chart(page).getByRole('button')).toHaveCount(18);
+  expect(await place()).toEqual(before);
+});
+
 test('with reduced motion the over changes without sliding', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(FINISHED);

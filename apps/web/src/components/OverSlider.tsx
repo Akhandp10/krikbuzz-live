@@ -170,8 +170,11 @@ export function OverSlider(props: {
           <strong className="font-semibold text-ink">{title.over}</strong>
           <span aria-hidden="true">·</span>
           <span className="truncate">{title.bowler}</span>
-          <span aria-hidden="true">·</span>
-          <span>{title.runs}</span>
+          {/* The chart shows the runs too, and the button needs the room. */}
+          <span className={`contents ${view.atLive ? '' : 'slim:hidden'}`}>
+            <span aria-hidden="true">·</span>
+            <span>{title.runs}</span>
+          </span>
           <span aria-hidden="true">·</span>
           <span>{title.score}</span>
         </h3>
@@ -189,7 +192,7 @@ export function OverSlider(props: {
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         // Sideways is ours, up and down stays with the browser.
-        className="relative -mx-5 touch-pan-y overflow-x-clip [overflow-anchor:none] desk:min-h-0 desk:flex-1 desk:overflow-hidden desk:[container-type:size]"
+        className="relative -mx-5 touch-pan-y slim:-mx-4 overflow-x-clip [overflow-anchor:none] desk:min-h-0 desk:flex-1 desk:overflow-hidden desk:[container-type:size]"
       >
         {panes.map(({ over, className, style }) => {
           const current = over === shown;
@@ -205,7 +208,7 @@ export function OverSlider(props: {
               aria-label={`Balls of over ${over.over}`}
               aria-hidden={!current}
               inert={!current}
-              className={`touch-pan-y px-5 pb-2 low:pb-1 [overflow-anchor:none] [scrollbar-width:thin] focus-visible:-outline-offset-3 desk:h-full desk:overflow-y-auto ${className}`}
+              className={`touch-pan-y px-5 pb-2 slim:px-4 low:pb-1 [overflow-anchor:none] [scrollbar-width:thin] focus-visible:-outline-offset-3 desk:h-full desk:overflow-y-auto ${className}`}
               style={{ '--towards': slide.towards, '--dragged': `${slide.dragged}px`, ...style } as CSSProperties}
             >
               {props.children(over)}

@@ -77,12 +77,12 @@ predictions are stored with a `run_no`.
 - **Client:** it accepts only `lastSeq + 1`, reconnects with `since=lastSeq` and random backoff, and
   fetches any gap over REST.
 - **Blocked WebSockets:** after three sockets in a row without a single message, the client asks `/balls?since=` every
-  3 seconds and shows "Live (slower connection)". It keeps trying the socket. Both ways go through the same
+  3 seconds and shows "Live (slower connection)". It reads the last 12 balls again each time, because their AI lines come later. It keeps trying the socket. Both ways go through the same
   `lastSeq + 1` rule, so switching between them cannot skip or repeat a ball.
 
 ## The match page
 
-From 1200 by 576 pixels everything fits one screen and each panel scrolls inside itself. Smaller windows, and zooming to 200%, use normal
+From 1100 by 576 pixels everything fits one screen and each panel scrolls inside itself. Smaller windows, and zooming to 200%, use normal
 page scroll with tabs. `apps/web/src/view.ts` holds which innings and over the reader looks at, so the chart, the over slider and the
 scorecard always agree. It follows the live over until the reader picks another one, or scrolls down in it. The feed starts with 60 balls;
 the page then asks for the rest of this match over REST, because the chart needs every over.
@@ -138,7 +138,9 @@ The LLM never supplies a statistic. Each feature works without any API key.
 **Commentary step by step.** A template line is stored in the ball transaction, so every ball has commentary
 from the start. After the broadcast, six balls at a time go to the LLM in one request, which is about 12 seconds of play. A line
 that passes the check replaces the template in Postgres and in the hub's memory and is sent as a `commentary`
-message. After 20 seconds, or when nobody watches or the budget is used up, the template stays. The stored
+message. When somebody opens a match that nobody was watching, the last six balls go out at once in one request, at most every two
+minutes, so AI lines appear within seconds. A fan who gets the balls by polling counts as watching for 15 seconds after each request
+(`realtime/hub.ts`, `polled`). After 20 seconds, or when nobody watches or the budget is used up, the template stays. The stored
 `commentary_source` says which one it is.
 
 **Budgets.** `llm/budget.ts` limits requests per minute and per day for each provider. 40% is reserved for people

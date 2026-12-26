@@ -44,7 +44,7 @@ function RedBlock(props: { score: Score; teamName: string; card: Scorecard[numbe
   const { score, card } = props;
   const chasing = score.target !== null;
   return (
-    <div className="flex flex-col bg-leather px-4 pt-3 pb-3.5 text-white lg:px-6 lg:pt-5 lg:pb-[1.125rem] low:pt-3 low:pb-3">
+    <div className="flex flex-col bg-leather px-4 pt-3 pb-3.5 text-white lg:px-6 slim:px-4 lg:pt-5 lg:pb-[1.125rem] low:pt-3 low:pb-3">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 truncate text-lg leading-6 font-semibold">{props.teamName}</p>
         <div className="shrink-0 text-right text-sm">
@@ -61,13 +61,19 @@ function RedBlock(props: { score: Score; teamName: string; card: Scorecard[numbe
         </span>
         <span className="text-[1.625rem] font-semibold whitespace-nowrap">{score.overs} ov</span>
       </p>
-      <p className="mt-auto flex flex-wrap gap-x-5 text-[0.9375rem] max-[85rem]:gap-x-3.5 max-[85rem]:text-sm leading-5">
+      <p className="mt-auto flex flex-wrap gap-x-5 text-[0.9375rem] max-[85rem]:gap-x-3.5 max-[85rem]:text-sm slim:gap-x-2 leading-5">
         {score.result ? (
           <strong className="font-semibold">{score.result}</strong>
         ) : chasing ? (
           <>
             <strong className="font-semibold">
-              Need {score.runsNeeded} from {score.ballsLeft} balls
+              {/* Short where the four numbers would not fit on one line. */}
+              <span className="slim:hidden">
+                Need {score.runsNeeded} from {score.ballsLeft} balls
+              </span>
+              <span className="hidden slim:inline">
+                Need {score.runsNeeded} off {score.ballsLeft}
+              </span>
             </strong>
             <Fact label="Target">{score.target}</Fact>
             <Fact label="CRR">{score.runRate}</Fact>
@@ -96,7 +102,7 @@ function Crease({ score, card }: { score: Score; card: Scorecard[number] | undef
   const economy = card?.bowling.find((b) => b.name === bowler?.name)?.economy;
   const cell = 'w-12 text-right font-normal max-[85rem]:w-9 max-lg:w-8';
   return (
-    <div className="px-4 py-3 lg:px-7 max-[85rem]:px-5 lg:pt-[1.1rem] low:pt-2 low:pb-2">
+    <div className="px-4 py-3 lg:px-7 max-[85rem]:px-5 slim:px-4 lg:pt-[1.1rem] low:pt-2 low:pb-2">
       <table className="w-full">
         <caption className="sr-only">At the crease</caption>
         <thead className="text-sm text-muted">
@@ -231,10 +237,10 @@ export function Scoreboard({ live, match, scorecard }: Props) {
 
       <section ref={hero} aria-label="Scoreboard" className="relative shrink-0 overflow-hidden rounded-[10px] bg-card">
         {score ? (
-          <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:min-h-[12.125rem] low:min-h-0 lg:grid-cols-[minmax(0,477fr)_minmax(0,541fr)_minmax(0,366fr)]">
+          <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:min-h-[12.125rem] low:min-h-0 lg:grid-cols-[minmax(0,477fr)_minmax(0,541fr)_minmax(0,366fr)] slim:grid-cols-[minmax(0,347fr)_minmax(0,455fr)_minmax(0,286fr)]">
             <RedBlock score={score} teamName={teamName(score.battingTeam)} card={card} status={statusLine} />
             <Crease score={score} card={card} />
-            <div className="flex flex-col border-line px-4 pb-3.5 max-lg:border-t max-lg:pt-3 md:max-lg:col-span-2 md:max-lg:flex-row md:max-lg:gap-10 md:max-lg:*:flex-1 lg:border-l lg:px-6 lg:pt-[1.1rem] lg:pb-4 low:pt-2 low:pb-3">
+            <div className="flex flex-col border-line px-4 pb-3.5 max-lg:border-t max-lg:pt-3 md:max-lg:col-span-2 md:max-lg:flex-row md:max-lg:gap-10 md:max-lg:*:flex-1 lg:border-l lg:px-6 slim:px-4 lg:pt-[1.1rem] lg:pb-4 low:pt-2 low:pb-3">
               <ThisOver over={groupByOver(live.balls)[0] ?? null} freeHit={score.freeHit && !score.result} ended={score.inningsEnded || score.result !== null} />
               <div className="mt-auto">{!score.result && (match ? <WinBar score={score} oversPerInnings={match.oversPerInnings} /> : <div className="h-[4.3rem] low:h-16" />)}</div>
             </div>
