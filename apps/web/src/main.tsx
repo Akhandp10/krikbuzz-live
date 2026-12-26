@@ -24,6 +24,15 @@ const queryClient = new QueryClient({
   },
 });
 
+// Lets the app open without a network. Not in development, where it would hide changes.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Private mode or an old browser: everything works, only not offline.
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

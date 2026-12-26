@@ -19,5 +19,7 @@ export default defineConfig({
     baseURL: process.env.E2E_URL ?? 'http://localhost:3000',
     viewport: { width: 360, height: 740 },
     hasTouch: true,
+    // Tests that fake the network must see every request. offline.spec.ts turns this on.
+    serviceWorkers: 'block',
   },
 });

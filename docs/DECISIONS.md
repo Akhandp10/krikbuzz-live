@@ -53,3 +53,5 @@ Each entry: what we chose and why.
 - **No build filter on Render.** Ignoring documents and tests looked useful, but a push whose last commit was documentation then skipped the code commits below it. A deploy without need costs a short pause; a missing one is hard to notice.
 - **Commentary waits for six balls** and may take 20 s instead of the 8 s in the brief. Smaller batches used the free daily budget within an hour. Nobody waits for it, because the template line is there from the start.
 - **Budgets are counted in memory**, so a restart starts them afresh. If that goes over the provider's own limit, its 429 pauses us.
+- **The service worker stores no API answers at all.** The offline scorecard is a separate, clearly dated copy in localStorage, shown only when nothing can be loaded.
+- **The service worker is 50 lines of our own** instead of a plugin, because it only has to store a list of files whose names contain a hash.

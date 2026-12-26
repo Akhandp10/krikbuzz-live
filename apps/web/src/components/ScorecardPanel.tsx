@@ -27,7 +27,7 @@ function Table(props: { caption: string; first: string; columns: string[]; child
   );
 }
 
-function InningsCard({ innings: i }: { innings: Scorecard[number] }) {
+export function InningsCard({ innings: i }: { innings: Scorecard[number] }) {
   const x = i.extras;
   return (
     <article className="px-4 pb-6">

@@ -43,7 +43,7 @@ test('a cut connection reconnects and shows every missed ball', async ({ page })
   blocked = true;
   await page.route('**/api/**', (r) => r.abort());
   await socket!.close();
-  await expect(status(page)).toHaveText('Reconnecting');
+  await expect(status(page)).toContainText('Reconnecting');
   await page.waitForTimeout(6_000); // At least two balls are bowled meanwhile.
   expect(await newest(page)).toBe(before);
 
@@ -59,7 +59,7 @@ test('going offline says so and keeps the score; coming back recovers', async ({
   await isLive(page);
   const before = await newest(page);
   await context.setOffline(true);
-  await expect(status(page)).toHaveText('Reconnecting');
+  await expect(status(page)).toContainText('Reconnecting');
   await expect(page.getByTestId('runs')).toBeVisible();
   await page.waitForTimeout(6_000);
   await context.setOffline(false);

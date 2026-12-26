@@ -1,5 +1,6 @@
 import type { MatchSummary, Score } from '@krikbuzz/shared';
 import type { LiveSnapshot, LiveStatus } from '../live/feed.js';
+import { savedTime } from '../offline/saved.js';
 
 type MatchStatus = MatchSummary['status'];
 
@@ -62,7 +63,8 @@ function Chase({ score }: { score: Score }) {
 export function Scoreboard(props: { live: LiveSnapshot; match: MatchStatus | undefined }) {
   const { score, status, viewers } = props.live;
   const label = statusLabel(status, props.match);
-  const wicketJustFell = (status === 'live' || status === 'polling') && props.live.balls.at(-1)?.wicket != null;
+  const lastBall = props.live.balls.at(-1);
+  const wicketJustFell = (status === 'live' || status === 'polling') && lastBall?.wicket != null;
   return (
     <section
       aria-label="Scoreboard"
@@ -74,6 +76,9 @@ export function Scoreboard(props: { live: LiveSnapshot; match: MatchStatus | und
           <p data-testid="live-status" data-status={status} className="flex items-center gap-2 text-board-ink">
             <span aria-hidden="true" className={`size-2.5 rounded-full ${label.dot}`} />
             {label.text}
+            {status === 'reconnecting' && lastBall && (
+              <span className="text-board-muted">Last ball {savedTime(lastBall.ts)}</span>
+            )}
           </p>
           {viewers !== null && <p>{viewers === 1 ? '1 watching' : `${viewers} watching`}</p>}
         </div>

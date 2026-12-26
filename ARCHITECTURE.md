@@ -78,6 +78,12 @@ predictions are stored with a `run_no`.
   3 seconds and shows "Live (slower connection)". It keeps trying the socket. Both ways go through the same
   `lastSeq + 1` rule, so switching between them cannot skip or repeat a ball.
 
+## Offline
+
+`apps/web/src/sw.js` stores the app itself (page, scripts, fonts, icons), so it opens without a network. It never touches
+`/api`, so an old score cannot pass for a live one. The app saves the last scorecard with its time in the browser about once
+a minute. Offline it shows that copy as "Saved scorecard, last updated 14:05", without the live scoreboard.
+
 ## One simulator
 
 The lease is an owner id and an expiry on the match row, renewed every 0.5 s and valid for 1.8 s by the

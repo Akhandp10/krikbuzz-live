@@ -14,6 +14,8 @@ import { Scoreboard } from './components/Scoreboard.js';
 import { ScorecardPanel } from './components/ScorecardPanel.js';
 import { ThemeButton } from './components/ThemeButton.js';
 import { useLiveFeed } from './live/useLiveFeed.js';
+import { OfflineMatch } from './offline/OfflineMatch.js';
+import { loadMatch, saveMatch } from './offline/saved.js';
 import { followLink, useMatchId } from './route.js';
 
 const TABS = [
@@ -47,7 +49,12 @@ function MatchView({ matchId }: { matchId: string }) {
   const details = useQuery({
     queryKey: ['match', matchId],
     queryFn: ({ signal }) => getMatchDetails(matchId, signal),
+    // Keeps the offline copy at most a minute old. Pauses by itself while the tab is hidden.
+    refetchInterval: 60_000,
   });
+  useEffect(() => {
+    if (details.data) saveMatch(details.data);
+  }, [details.data]);
   // Starting or finishing changes the match status shown on the scoreboard.
   const result = live.score?.result ?? null;
   const started = live.lastSeq > 0;
@@ -72,6 +79,8 @@ function MatchView({ matchId }: { matchId: string }) {
     );
   }
   if (live.failure === 'unreachable' && !live.score) {
+    const saved = loadMatch(matchId);
+    if (saved) return <OfflineMatch saved={saved} onRetry={() => live.feed.wake()} />;
     return (
       <Notice title="The match did not load" action="Try again" onAction={() => live.feed.wake()}>
         Check your connection. We also keep trying on our own.
