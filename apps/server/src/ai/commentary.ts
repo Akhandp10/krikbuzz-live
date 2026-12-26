@@ -12,6 +12,19 @@ import { commentaryFacts, isTrueToBall } from './commentary-text.js';
 
 const Lines = z.object({ lines: z.array(z.object({ id: z.number().int(), text: z.string() })) });
 
+/** Example lines for the prompt, by kind of ball. A test puts each of them through isTrueToBall. */
+export const COMMENTARY_EXAMPLES = {
+  dot: ['No run. Jaspreet Marwah keeps Kiaan Solanki quiet.', 'Tight from Jaspreet Marwah, nothing there for Kiaan Solanki, no run.', 'Kiaan Solanki has to be patient. No run.'],
+  one: ['Just the single for Kiaan Solanki.', 'One run, and Kiaan Solanki keeps the score going.', 'Kiaan Solanki is happy to take the single.'],
+  two: ['Good batting from Kiaan Solanki, and he picks up two runs.'],
+  four: ['Four! Kiaan Solanki finds the rope and puts the pressure on Jaspreet Marwah.', 'Brilliant from Kiaan Solanki, and that is four.'],
+  six: ['That is huge! Kiaan Solanki launches Jaspreet Marwah over the rope for six.', 'Six! Jaspreet Marwah can only watch.'],
+  wide: ['Wide from Jaspreet Marwah, a free run for the batting side.'],
+  caught: ['Caught! Neel Fernandes holds on, and Kiaan Solanki has to go.', 'Big wicket! Jaspreet Marwah gets Kiaan Solanki, caught by Neel Fernandes.'],
+  bowled: ['Bowled him! What a moment for Jaspreet Marwah, and Kiaan Solanki is gone.'],
+  runout: ['Run out! Trouble in the middle, and Kiaan Solanki is gone.', 'Kiaan Solanki is run out by Neel Fernandes. What a costly end!'],
+};
+
 const SYSTEM = `You write live text commentary for a cricket match. The input is a JSON array with the facts of single balls.
 For every ball write ONE line in English of 6 to 16 words, and return it with the same id.
 
@@ -20,17 +33,21 @@ no kind of shot, no kind of delivery, no line, length or speed, no edge, bat, pa
 or direction, no running, diving or throwing, nothing about the crowd, the pitch or earlier balls.
 Put the energy into the moment instead: how big it is, how it feels, who is happy and who is not.
 
-Good: "Kiaan Solanki takes on Jaspreet Marwah and finds the rope, a brilliant four!"
-Good: "Jaspreet Marwah gives nothing away, no run for Kiaan Solanki."
-Good: "Huge moment, Kiaan Solanki is caught by Neel Fernandes and Jaspreet Marwah has the wicket!"
+Write as a cricket commentator speaks: in whole, natural sentences with all their small words (a, the, is, and).
+Only an opening shout such as "Four!" may stand alone.
+
+Lines of the right kind:
+${Object.values(COMMENTARY_EXAMPLES).flat().map((line) => `Good: "${line}"`).join('\n')}
 Bad: "Solanki edges it past the keeper for four." (edge and keeper are invented)
+Bad: "Single! Solanki happy to take single." (not a whole sentence)
+Bad: "Marwah serves a dot ball and succeeds." (nobody says this in cricket)
 
 A program discards every line that breaks a rule.
 - Use ONLY words from this list, plus the names: ${vocabularyList}
 - Name only the players given for that ball, spelled exactly as given.
 - Say the result with its own word: four, six, wide, no-ball, bye, leg bye, no run, single, caught, bowled, lbw, stumped, run out.
 - No other numbers, in digits or in words. No emoji, no quotes, no markup.
-- Vary the opening and the words from ball to ball.`;
+- Vary the opening from ball to ball: the result, the batter or the bowler. Use the different ways shown in the good lines.`;
 
 /** Asks for one line per ball, by seq. The lines are NOT checked yet: see isTrueToBall. */
 export async function writeLines(

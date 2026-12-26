@@ -1,6 +1,7 @@
 import type { Ball } from '@krikbuzz/shared';
 import { describe, expect, test } from 'vitest';
 import { commentaryTemplate, isTrueToBall } from '../../src/ai/commentary-text.js';
+import { COMMENTARY_EXAMPLES } from '../../src/ai/commentary.js';
 import { fillDraft, highlightCandidates, summaryFacts, summaryTemplate } from '../../src/ai/summary.js';
 import { numbersIn, onlyTheseNames } from '../../src/ai/text-check.js';
 import { play } from '../match-fixture.js';
@@ -48,13 +49,30 @@ describe('commentary must be true to its ball', () => {
     ['Solanki is caught by Thevar, and Marwah has his wicket!', caught],
   ])('accepts: %s', (line, ball) => expect(isTrueToBall(line, ball)).toBe(true));
 
+  test('the examples in the prompt pass the same check', () => {
+    const out = { playerOut: 'Kiaan Solanki' };
+    const balls: Record<keyof typeof COMMENTARY_EXAMPLES, Ball> = {
+      dot: base, four, six, wide,
+      one: { ...base, runsBat: 1, totalRuns: 1 },
+      two: { ...base, runsBat: 2, totalRuns: 2 },
+      caught: { ...base, wicket: { ...out, type: 'caught', fielder: 'Neel Fernandes' } },
+      bowled: { ...base, wicket: { ...out, type: 'bowled', fielder: null } },
+      runout: { ...base, wicket: { ...out, type: 'runout', fielder: 'Neel Fernandes' } },
+    };
+    const refused = Object.entries(COMMENTARY_EXAMPLES).flatMap(([kind, lines]) => lines.filter((line) => !isTrueToBall(line, balls[kind as keyof typeof balls])));
+    expect(refused).toEqual([]);
+  });
+
   test.each<[string, string, Ball]>([
+    ['words no commentator uses', 'Marwah serves it and succeeds, no run.', base],
+    ['a triumph on every ball', 'Marwah triumphs, no run for Solanki.', base],
     ['six on a dot ball', 'Solanki smashes it for six!', base],
     ['boundary on a dot ball', 'Solanki finds the boundary.', base],
     ['wicket on a dot ball', 'Solanki is gone!', base],
     ['dot on a four', 'Solanki blocks, no run.', four],
     ['a four that hides itself', 'Solanki pushes it away nicely.', four],
     ['four called six', 'Solanki hits Marwah for six, over the rope.', four],
+    ['a four that goes over the rope', 'Four! Solanki launches Marwah over the rope.', four],
     ['a wicket that hides itself', 'Solanki plays a loose shot to Marwah.', caught],
     ['the wrong dismissal', 'Solanki is bowled by Marwah!', caught],
     ['an invented total', 'Solanki hits four and moves to 87.', four],
